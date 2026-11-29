@@ -743,7 +743,7 @@
                                                         $matrixBtnTitle = 'Kelola Rincian Hotel Bintang, Non Bintang & Restoran';
                                                     } elseif (in_array($item['code'], ['PRO-001', 'PRO-002', 'PRO-004'])) {
                                                         $matrixBtnLabel = '25 Kecamatan';
-                                                        $matrixBtnTitle = 'Kelola Rincian Data menurut 25 Wilayah Kecamatan se-Kabupaten Banyuwangi';
+                                                        $matrixBtnTitle = 'Kelola Rincian Data menurut Wilayah Kecamatan se-' . htmlspecialchars($nama_wilayah ?? 'Kabupaten Banyuwangi');
                                                     } elseif ($item['code'] === 'FIS-001') {
                                                         $matrixBtnLabel = '4 Komponen';
                                                         $matrixBtnTitle = 'Kelola Rincian Komponen Pendapatan Asli Daerah';
@@ -979,7 +979,7 @@
                     </label>
                     <label>
                         Sumber Data / Walidata
-                        <input type="text" name="source" id="add-source" placeholder="Contoh: BPS Kabupaten Banyuwangi" required>
+                        <input type="text" name="source" id="add-source" placeholder="Contoh: BPS <?= htmlspecialchars($nama_wilayah ?? 'Kabupaten Banyuwangi') ?>" required>
                     </label>
                     <input type="hidden" name="region" id="add-region" value="<?= htmlspecialchars($nama_wilayah ?? 'Kabupaten Banyuwangi') ?>">
                     <input type="hidden" name="kode_wilayah" id="add-kode-wilayah" value="<?= htmlspecialchars($active_kode_wilayah ?? '35.10') ?>">
@@ -1127,7 +1127,7 @@
                     </label>
                     <label>
                         Sumber Data / Walidata
-                        <input type="text" name="source" id="edit-source" placeholder="Contoh: BPS Kabupaten Banyuwangi" required>
+                        <input type="text" name="source" id="edit-source" placeholder="Contoh: BPS <?= htmlspecialchars($nama_wilayah ?? 'Kabupaten Banyuwangi') ?>" required>
                     </label>
                     <label style="grid-column: 1 / 3;">
                         Definisi Operasional

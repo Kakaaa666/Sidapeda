@@ -123,7 +123,7 @@
                 <span>Level cakupan wilayah</span>
                 <select id="map-level-select">
                     <option value="Jawa Timur" selected>Seluruh Jawa Timur (38 Kab/Kota)</option>
-                    <option value="Kecamatan">Kecamatan di Kab. Banyuwangi</option>
+                    <option value="Kecamatan">Kecamatan di <?= htmlspecialchars($nama_wilayah ?? 'Kabupaten Banyuwangi') ?></option>
                     <option value="Gabungan">Gabungan (Provinsi & Kabupaten)</option>
                 </select>
             </label>
@@ -139,41 +139,35 @@
             </label>
 
             <label>
-                <span>Tipe Peta Dasar (100% Bebas Watermark & API Key)</span>
+                <span>Tipe Peta Dasar</span>
                 <select id="map-basemap-select">
-                    <option value="osm" selected>OpenStreetMap Standar (100% Bebas Watermark)</option>
-                    <option value="mapid-red">MAPID Tematik Merah (Choropleth - Bebas Watermark)</option>
-                    <option value="yellow-contrast">Peta Kontras Kuning (Atlas Bahari - Bebas Watermark)</option>
-                    <option value="canvas-clean">Kanvas Poligon Murni (Tanpa Peta Dasar / Zero Watermark)</option>
-                    <option value="osm-hot">OpenStreetMap Humaniter (Kontras Tinggi)</option>
-                    <option value="opentopomap">OpenTopoMap (Topografi OpenStreetMap)</option>
-                    <option value="esri-sat">Citra Satelit HD Resmi (Esri ArcGIS - Bebas Watermark)</option>
-                    <option value="carto-light">Minimalis Terang (Light Gray Canvas - Bebas Watermark)</option>
-                    <option value="carto-dark">Mode Gelap (Dark Gray Canvas - Bebas Watermark)</option>
-                    <option value="esri-gray">Esri Gray Canvas (Netral Monokrom)</option>
+                    <option value="osm" selected>OpenStreetMap Standar</option>
+                    <option value="mapid-red">MAPID Tematik Merah (Choropleth)</option>
+                    <option value="yellow-contrast">Peta Kontras Kuning (Atlas Bahari)</option>
+                    <option value="esri-sat">Citra Satelit HD Resmi (Esri ArcGIS)</option>
                 </select>
             </label>
 
             <div class="layer-list">
                 <div class="layer-title">
                     <strong>Lapisan Peta (Layers)</strong>
-                    <span class="badge info" id="layer-active-badge">4 aktif</span>
+                    <span class="badge info" id="layer-active-badge">3 aktif</span>
                 </div>
                 <label class="check-row">
                     <input type="checkbox" class="map-layer-cb" id="layer-cb-osm" value="osm" checked>
-                    <span>Peta Dasar OpenStreetMap (100% Bebas API Key)</span>
+                    <span>Peta Dasar (100% Bebas API Key)</span>
                 </label>
                 <label class="check-row">
                     <input type="checkbox" class="map-layer-cb" id="layer-cb-boundaries" value="boundaries" checked>
-                    <span>Batas Wilayah Riil GIS (Batas Antar Kota)</span>
-                </label>
-                <label class="check-row">
-                    <input type="checkbox" class="map-layer-cb" id="layer-cb-markers" value="markers" checked>
-                    <span>Titik Balon GIS (Pin Bersih Tanpa Angka)</span>
+                    <span>Batas Wilayah Riil GIS (38 Kab/Kota)</span>
                 </label>
                 <label class="check-row">
                     <input type="checkbox" class="map-layer-cb" id="layer-cb-labels" value="labels" checked>
                     <span>Label Wilayah (Nama Kabupaten/Kota)</span>
+                </label>
+                <label class="check-row">
+                    <input type="checkbox" class="map-layer-cb" id="layer-cb-markers" value="markers">
+                    <span>Titik Balon GIS (Pin Lokasi)</span>
                 </label>
                 <label class="check-row">
                     <input type="checkbox" class="map-layer-cb" id="layer-cb-hotspot" value="hotspot">
@@ -205,30 +199,22 @@
                 <input id="map-search-input" placeholder="Cari kode (35.10) atau nama kota...">
             </div>
 
-            <div class="basemap-switcher-pills" id="basemap-pills" title="Pilihan Peta Dasar (100% Bebas Watermark)">
-                <button type="button" class="basemap-pill-btn active" data-basemap="osm" title="OpenStreetMap Standar (100% Bebas Watermark)">
+            <div class="basemap-switcher-pills" id="basemap-pills" title="Pilihan Peta Dasar">
+                <button type="button" class="basemap-pill-btn active" data-basemap="osm" title="OpenStreetMap Standar">
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" x2="9" y1="3" y2="18"/><line x1="15" x2="15" y1="6" y2="21"/></svg>
                     <span>OpenStreetMap</span>
                 </button>
-                <button type="button" class="basemap-pill-btn" data-basemap="mapid-red" title="MAPID Tematik Merah (Choropleth - Bebas Watermark)">
+                <button type="button" class="basemap-pill-btn" data-basemap="mapid-red" title="MAPID Tematik Merah (Choropleth)">
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>
                     <span>MAPID Merah</span>
                 </button>
-                <button type="button" class="basemap-pill-btn" data-basemap="yellow-contrast" title="Peta Kontras Kuning (Atlas Bahari - Bebas Watermark)">
+                <button type="button" class="basemap-pill-btn" data-basemap="yellow-contrast" title="Peta Kontras Kuning (Atlas Bahari)">
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
                     <span>Kuning Kontras</span>
                 </button>
-                <button type="button" class="basemap-pill-btn" data-basemap="canvas-clean" title="Kanvas Poligon Murni (Tanpa Peta Dasar / Zero Watermark)">
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/></svg>
-                    <span>Kanvas Murni</span>
-                </button>
-                <button type="button" class="basemap-pill-btn" data-basemap="esri-sat" title="Citra Satelit HD Resmi (Esri ArcGIS - 100% Bebas Watermark)">
+                <button type="button" class="basemap-pill-btn" data-basemap="esri-sat" title="Citra Satelit HD Resmi (Esri ArcGIS)">
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>
                     <span>Satelit HD</span>
-                </button>
-                <button type="button" class="basemap-pill-btn" data-basemap="opentopomap" title="OpenTopoMap (Topografi OpenStreetMap - Bebas Watermark)">
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
-                    <span>Topografi</span>
                 </button>
             </div>
 
@@ -239,7 +225,7 @@
             </div>
 
             <div id="spatial-comp-bar" class="comparison-divider" style="display:none; z-index:1000;">
-                <span id="comp-div-left">Kabupaten Banyuwangi: 5,65%</span>
+                <span id="comp-div-left"><?= htmlspecialchars($nama_wilayah ?? 'Kabupaten Banyuwangi') ?></span>
                 <i></i>
                 <span id="comp-div-right">Rerata Jawa Timur: 5,32%</span>
             </div>
@@ -272,8 +258,8 @@
             <div class="location-cover">
                 <div>
                     <span id="loc-detail-level">PROFIL WILAYAH • KABUPATEN</span>
-                    <h3 id="loc-detail-name">Kabupaten Banyuwangi</h3>
-                    <p id="loc-detail-code">Kode Wilayah: 35.10 • BIG / Kemendagri</p>
+                    <h3 id="loc-detail-name"><?= htmlspecialchars($nama_wilayah ?? 'Kabupaten Banyuwangi') ?></h3>
+                    <p id="loc-detail-code">Kode Wilayah: <?= htmlspecialchars($active_kode_wilayah ?? '35.10') ?> • BIG / Kemendagri</p>
                 </div>
                 <button class="icon-button" id="btn-reset-location" title="Kembali ke fokus Jawa Timur">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.5 9A7 7 0 0 1 18 6l2 1M4 17l2 1a7 7 0 0 0 12.5-3"/></svg>

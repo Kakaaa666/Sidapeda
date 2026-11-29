@@ -1283,8 +1283,261 @@
         });
     }
 
+    // ========================================================
+    // LIGHTWEIGHT INSTANT MENU NAVIGATION (PJAX / ZERO-RELOAD)
+    // ========================================================
+    const PageNavigator = (function () {
+        const cache = new Map();
+        let isNavigating = false;
+        let progressBar = null;
+
+        function getProgressBar() {
+            if (!progressBar) {
+                progressBar = document.getElementById('app-progress-bar');
+                if (!progressBar) {
+                    progressBar = document.createElement('div');
+                    progressBar.id = 'app-progress-bar';
+                    progressBar.className = 'app-progress-bar';
+                    document.body.prepend(progressBar);
+                }
+            }
+            return progressBar;
+        }
+
+        function startProgress() {
+            const bar = getProgressBar();
+            bar.classList.remove('is-finished');
+            bar.classList.add('is-loading');
+            bar.style.width = '20%';
+            setTimeout(() => {
+                if (bar.classList.contains('is-loading')) bar.style.width = '68%';
+            }, 60);
+        }
+
+        function endProgress() {
+            const bar = getProgressBar();
+            bar.style.width = '100%';
+            bar.classList.add('is-finished');
+            setTimeout(() => {
+                bar.classList.remove('is-loading', 'is-finished');
+                bar.style.width = '0%';
+            }, 280);
+        }
+
+        function cleanupCurrentPage() {
+            if (window.__activeLeafletMap) {
+                try {
+                    window.__activeLeafletMap.remove();
+                } catch (e) { }
+                window.__activeLeafletMap = null;
+            }
+            document.querySelectorAll('.modal-backdrop').forEach(m => {
+                m.style.display = 'none';
+            });
+            if (typeof Swal !== 'undefined' && Swal.isVisible && Swal.isVisible()) {
+                Swal.close();
+            }
+        }
+
+        function updateActiveNav(targetUrl) {
+            try {
+                const parsedTarget = new URL(targetUrl, window.location.origin);
+                const pathParts = parsedTarget.pathname.replace(/^\/+|\/+$/g, '').split('/');
+                const lastSegment = (pathParts[pathParts.length - 1] || 'beranda').toLowerCase();
+
+                document.querySelectorAll('.sidebar nav a.nav-item').forEach(link => {
+                    const linkHref = link.getAttribute('href');
+                    if (!linkHref) return;
+                    const linkUrl = new URL(linkHref, window.location.origin);
+                    const linkParts = linkUrl.pathname.replace(/^\/+|\/+$/g, '').split('/');
+                    const linkSegment = (linkParts[linkParts.length - 1] || 'beranda').toLowerCase();
+
+                    const isMatch = (linkSegment === lastSegment) ||
+                        (lastSegment === 'perbandingan_daerah' && linkSegment === 'analisis_ekonomi');
+
+                    link.classList.toggle('active', isMatch);
+                    const dot = link.querySelector('i');
+                    if (isMatch && !dot) {
+                        const iEl = document.createElement('i');
+                        link.appendChild(iEl);
+                    } else if (!isMatch && dot) {
+                        dot.remove();
+                    }
+                });
+            } catch (e) { }
+        }
+
+        async function loadPage(url, push = true) {
+            if (isNavigating) return;
+
+            // Jika URL saat ini sama persis dengan tujuan
+            if (url === window.location.href) {
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+                return;
+            }
+
+            isNavigating = true;
+            startProgress();
+
+            const mainContent = document.getElementById('main-content');
+            if (mainContent) mainContent.classList.add('page-transitioning');
+
+            try {
+                let htmlText = cache.get(url);
+                if (!htmlText) {
+                    const res = await fetch(url, {
+                        headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                    });
+                    if (!res.ok) throw new Error('HTTP ' + res.status);
+                    htmlText = await res.text();
+                    if (!url.includes('/logout') && !url.includes('/hapus_')) {
+                        cache.set(url, htmlText);
+                    }
+                }
+
+                cleanupCurrentPage();
+
+                const parser = new DOMParser();
+                const doc = parser.parseFromString(htmlText, 'text/html');
+
+                const newMain = doc.getElementById('main-content');
+                if (!newMain) {
+                    window.location.href = url;
+                    return;
+                }
+
+                if (doc.title) {
+                    document.title = doc.title;
+                }
+
+                const newTopbarTitle = doc.querySelector('.topbar-title');
+                const curTopbarTitle = document.querySelector('.topbar-title');
+                if (newTopbarTitle && curTopbarTitle) {
+                    curTopbarTitle.innerHTML = newTopbarTitle.innerHTML;
+                    const btnToggle = curTopbarTitle.querySelector('#btn-open-sidebar');
+                    if (btnToggle && window._sidebarToggleHandler) {
+                        btnToggle.addEventListener('click', window._sidebarToggleHandler);
+                    }
+                }
+
+                if (mainContent) {
+                    mainContent.innerHTML = newMain.innerHTML;
+                    mainContent.className = newMain.className;
+                }
+
+                // Eksekusi skrip inline yang berada di dalam konten halaman baru
+                const scripts = newMain.querySelectorAll('script');
+                scripts.forEach(oldScript => {
+                    const newScript = document.createElement('script');
+                    Array.from(oldScript.attributes).forEach(attr => {
+                        newScript.setAttribute(attr.name, attr.value);
+                    });
+                    newScript.textContent = oldScript.textContent;
+                    document.body.appendChild(newScript);
+                    newScript.remove();
+                });
+
+                if (push) {
+                    history.pushState({ url: url }, '', url);
+                }
+
+                updateActiveNav(url);
+
+                const sidebar = document.getElementById('sidebar');
+                const scrim = document.getElementById('sidebar-scrim');
+                if (sidebar && sidebar.classList.contains('mobile-open')) {
+                    sidebar.classList.remove('mobile-open');
+                    if (scrim) scrim.style.display = 'none';
+                }
+
+                window.scrollTo({ top: 0, behavior: 'instant' });
+
+                // Inisialisasi logika halaman baru
+                dispatchPageLogic();
+                initEconomicAiAssistant();
+
+            } catch (err) {
+                console.warn('Navigasi instan dialihkan ke muat ulang reguler:', err);
+                window.location.href = url;
+            } finally {
+                if (mainContent) mainContent.classList.remove('page-transitioning');
+                endProgress();
+                isNavigating = false;
+            }
+        }
+
+        function init() {
+            if (window._pageNavigatorInitialized) return;
+            window._pageNavigatorInitialized = true;
+
+            document.addEventListener('click', function (e) {
+                if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.defaultPrevented) return;
+
+                const link = e.target.closest('a[href]');
+                if (!link) return;
+
+                const href = link.getAttribute('href');
+                if (!href || href.startsWith('#') || href.startsWith('javascript:')) return;
+                if (link.getAttribute('target') === '_blank') return;
+                if (link.classList.contains('logout-nav-item') || href.includes('/logout')) return;
+                if (link.hasAttribute('download') || href.includes('/export_') || href.includes('/download')) return;
+
+                let targetUrl;
+                try {
+                    targetUrl = new URL(href, window.location.origin);
+                } catch (e) {
+                    return;
+                }
+
+                if (targetUrl.origin !== window.location.origin) return;
+
+                const cleanSite = (typeof SITE_URL !== 'undefined' ? SITE_URL : '').replace(window.location.origin, '');
+                const cleanBase = (typeof BASE_URL !== 'undefined' ? BASE_URL : '').replace(window.location.origin, '');
+
+                const isAppPath = targetUrl.pathname.toLowerCase().includes('/sidapeda') ||
+                    (cleanSite && targetUrl.pathname.startsWith(cleanSite)) ||
+                    (cleanBase && targetUrl.pathname.startsWith(cleanBase));
+
+                if (!isAppPath) return;
+
+                e.preventDefault();
+                loadPage(targetUrl.href, true);
+            });
+
+            // Prefetch on hover for instant 0ms menu load
+            document.addEventListener('mouseover', function (e) {
+                const link = e.target.closest('.sidebar nav a.nav-item, a[href]');
+                if (!link) return;
+                const href = link.getAttribute('href');
+                if (!href || href.startsWith('#') || href.startsWith('javascript:')) return;
+                if (link.getAttribute('target') === '_blank' || href.includes('/logout') || href.includes('/export_') || href.includes('/download')) return;
+                try {
+                    const targetUrl = new URL(href, window.location.origin);
+                    if (targetUrl.origin === window.location.origin && !cache.has(targetUrl.href)) {
+                        fetch(targetUrl.href, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+                            .then(r => { if (r.ok) return r.text(); })
+                            .then(html => { if (html) cache.set(targetUrl.href, html); })
+                            .catch(() => {});
+                    }
+                } catch (e) {}
+            }, { passive: true });
+
+            window.addEventListener('popstate', function (e) {
+                loadPage(window.location.href, false);
+            });
+        }
+
+        return {
+            init: init,
+            navigate: loadPage,
+            clearCache: () => cache.clear()
+        };
+    })();
+
     // Navigation & Global Events
     function initNavigation() {
+        PageNavigator.init();
+
         const btnToggle = document.getElementById('btn-open-sidebar');
         const sidebar = document.getElementById('sidebar');
         const scrim = document.getElementById('sidebar-scrim');
@@ -1318,6 +1571,7 @@
                 setTimeout(() => window.dispatchEvent(new Event('resize')), 270);
             }
         };
+        window._sidebarToggleHandler = toggleSidebar;
 
         if (btnToggle) btnToggle.addEventListener('click', toggleSidebar);
         if (scrim) {
@@ -1344,7 +1598,7 @@
                     else if (q.includes('admin') || q.includes('database') || q.includes('validasi')) target = 'database';
 
                     const cleanSite = (typeof SITE_URL !== 'undefined' ? SITE_URL : (typeof BASE_URL !== 'undefined' ? BASE_URL : '')).replace(/\/+$/, '');
-                    window.location.href = cleanSite + '/' + target;
+                    PageNavigator.navigate(cleanSite + '/' + target);
                 }
             });
         }
@@ -1377,7 +1631,105 @@
             });
     }
 
+    function initRegionSwitcher() {
+        const chip = document.querySelector('.region-chip');
+        if (!chip || chip.dataset.switcherAttached) return;
+        chip.dataset.switcherAttached = 'true';
+        chip.style.cursor = 'pointer';
+        chip.addEventListener('click', async () => {
+            if (typeof Swal === 'undefined') return;
+
+            const regions = [
+                { code: '35.01', name: 'Kabupaten Pacitan' },
+                { code: '35.02', name: 'Kabupaten Ponorogo' },
+                { code: '35.03', name: 'Kabupaten Trenggalek' },
+                { code: '35.04', name: 'Kabupaten Tulungagung' },
+                { code: '35.05', name: 'Kabupaten Blitar' },
+                { code: '35.06', name: 'Kabupaten Kediri' },
+                { code: '35.07', name: 'Kabupaten Malang' },
+                { code: '35.08', name: 'Kabupaten Lumajang' },
+                { code: '35.09', name: 'Kabupaten Jember' },
+                { code: '35.10', name: 'Kabupaten Banyuwangi' },
+                { code: '35.11', name: 'Kabupaten Bondowoso' },
+                { code: '35.12', name: 'Kabupaten Situbondo' },
+                { code: '35.13', name: 'Kabupaten Probolinggo' },
+                { code: '35.14', name: 'Kabupaten Pasuruan' },
+                { code: '35.15', name: 'Kabupaten Sidoarjo' },
+                { code: '35.16', name: 'Kabupaten Mojokerto' },
+                { code: '35.17', name: 'Kabupaten Jombang' },
+                { code: '35.18', name: 'Kabupaten Nganjuk' },
+                { code: '35.19', name: 'Kabupaten Madiun' },
+                { code: '35.20', name: 'Kabupaten Magetan' },
+                { code: '35.21', name: 'Kabupaten Ngawi' },
+                { code: '35.22', name: 'Kabupaten Bojonegoro' },
+                { code: '35.23', name: 'Kabupaten Tuban' },
+                { code: '35.24', name: 'Kabupaten Lamongan' },
+                { code: '35.25', name: 'Kabupaten Gresik' },
+                { code: '35.26', name: 'Kabupaten Bangkalan' },
+                { code: '35.27', name: 'Kabupaten Sampang' },
+                { code: '35.28', name: 'Kabupaten Pamekasan' },
+                { code: '35.29', name: 'Kabupaten Sumenep' },
+                { code: '35.71', name: 'Kota Kediri' },
+                { code: '35.72', name: 'Kota Blitar' },
+                { code: '35.73', name: 'Kota Malang' },
+                { code: '35.74', name: 'Kota Probolinggo' },
+                { code: '35.75', name: 'Kota Pasuruan' },
+                { code: '35.76', name: 'Kota Mojokerto' },
+                { code: '35.77', name: 'Kota Madiun' },
+                { code: '35.78', name: 'Kota Surabaya' },
+                { code: '35.79', name: 'Kota Batu' }
+            ];
+
+            const curCode = window.__ACTIVE_REGION_CODE__ || '35.10';
+            const optionsHtml = regions.map(r => `<option value="${r.code}" ${r.code === curCode ? 'selected' : ''}>${r.code} — ${r.name}</option>`).join('');
+
+            const { value: selectedCode } = await Swal.fire({
+                title: 'Ganti Wilayah Aktif',
+                html: `
+                    <p style="font-size:13px; color:#64748b; margin-bottom:12px;">Pilih kabupaten/kota di Jawa Timur untuk menampilkan data, peta, dan analisis secara dinamis:</p>
+                    <select id="swal-region-select" class="swal2-select" style="width:100%; max-width:100%; box-sizing:border-box; margin:0; padding:10px 12px; font-size:14px; border-radius:8px; border:1px solid #cbd5e1;">
+                        ${optionsHtml}
+                    </select>
+                `,
+                focusConfirm: false,
+                showCancelButton: true,
+                confirmButtonText: 'Terapkan Wilayah',
+                cancelButtonText: 'Batal',
+                confirmButtonColor: '#0284c7',
+                preConfirm: () => {
+                    const el = document.getElementById('swal-region-select');
+                    return el ? el.value : null;
+                }
+            });
+
+            if (selectedCode && selectedCode !== curCode) {
+                Swal.fire({
+                    title: 'Menerapkan Wilayah...',
+                    allowOutsideClick: false,
+                    didOpen: () => { Swal.showLoading(); }
+                });
+                try {
+                    const fd = new FormData();
+                    fd.append('kode_wilayah', selectedCode);
+                    const res = await fetch((BASE_URL || '') + '/api/set_active_region', {
+                        method: 'POST',
+                        body: fd
+                    });
+                    const d = await res.json();
+                    if (d.status === 'success') {
+                        window.location.reload();
+                    } else {
+                        Swal.fire('Gagal', d.message || 'Gagal mengubah wilayah aktif', 'error');
+                    }
+                } catch (err) {
+                    window.location.reload();
+                }
+            }
+        });
+    }
+
     function dispatchPageLogic() {
+        initRegionSwitcher();
         // Auto-scroll active year tab into view on load if Slide Tahun is present
         const slideTrack = document.getElementById('year-slide-track');
         if (slideTrack) {
@@ -2692,34 +3044,34 @@
                         const topSec = (cfg.breakdown && cfg.breakdown.length > 0) ? cfg.breakdown[0] : ((cfg.components && cfg.components.length > 0) ? cfg.components[0] : null);
                         const secPhrase = topSec ? ` Lapangan usaha ${topSec.name} mencatatkan laju pertumbuhan tertinggi sebesar ${topSec.value}%${topSec.note ? ' (' + topSec.note + ')' : ''}.` : '';
                         const deltaPhrase = hasDelta ? `, ${trend} sebesar ${curDelta} dibandingkan periode sebelumnya` : '';
-                        return `Pertumbuhan ekonomi Kabupaten Banyuwangi pada tahun ${curYear} tercatat sebesar ${curVal}%${deltaPhrase}.${secPhrase}`;
+                        return `Pertumbuhan ekonomi ${rawRegionName} pada tahun ${curYear} tercatat sebesar ${curVal}%${deltaPhrase}.${secPhrase}`;
                     }
                     case 1: { // PDRB per Kapita
                         const trend = isNeg ? 'menurun' : 'meningkat';
                         const deltaPhrase = hasDelta ? `, ${trend} sebesar ${curDelta} dibandingkan tahun sebelumnya` : '';
                         const adhb = (cfg.metrics && cfg.metrics[0]) ? cfg.metrics[0].value : 'Rp 108,92 Triliun';
                         const pop = (cfg.metrics && cfg.metrics[2]) ? cfg.metrics[2].value : '1.735.420 Jiwa';
-                        return `PDRB per kapita atas dasar harga berlaku (ADHB) Kabupaten Banyuwangi pada tahun ${curYear} tercatat mencapai Rp ${cleanCurVal} Juta${deltaPhrase}. Capaian ini didukung oleh total PDRB ADHB ${adhb} dengan jumlah penduduk tercatat sebanyak ${pop}.`;
+                        return `PDRB per kapita atas dasar harga berlaku (ADHB) ${rawRegionName} pada tahun ${curYear} tercatat mencapai Rp ${cleanCurVal} Juta${deltaPhrase}. Capaian ini didukung oleh total PDRB ADHB ${adhb} dengan jumlah penduduk tercatat sebanyak ${pop}.`;
                     }
                     case 2: { // Tingkat Inflasi
                         const trend = isNeg ? 'terkendali dengan penurunan' : 'mengalami pergerakan';
                         const deltaPhrase = hasDelta ? `, ${trend} sebesar ${curDelta} dari periode sebelumnya` : '';
                         const mtm = (cfg.metrics && cfg.metrics[0]) ? cfg.metrics[0].value : '0,19%';
-                        return `Tingkat inflasi tahunan (yoy) Kabupaten Banyuwangi pada tahun ${curYear} tercatat sebesar ${curVal} ${curUnit}${deltaPhrase}. Kondisi stabilitas harga konsumen tetap berada dalam rentang sasaran target (2,5 Â± 1%), didukung oleh dinamika inflasi bulanan (mtm) ${mtm}.`;
+                        return `Tingkat inflasi tahunan (yoy) ${rawRegionName} pada tahun ${curYear} tercatat sebesar ${curVal} ${curUnit}${deltaPhrase}. Kondisi stabilitas harga konsumen tetap berada dalam rentang sasaran target (2,5 ± 1%), didukung oleh dinamika inflasi bulanan (mtm) ${mtm}.`;
                     }
                     case 3: { // Pengangguran Terbuka
                         const trend = isNeg ? 'membaik dengan penurunan' : 'mengalami pergerakan';
                         const deltaPhrase = hasDelta ? `, ${trend} sebesar ${curDelta} dari periode sebelumnya` : '';
                         const tpak = (cfg.metrics && cfg.metrics[0]) ? cfg.metrics[0].value : '74,91%';
                         const work = (cfg.metrics && cfg.metrics[1]) ? cfg.metrics[1].value : '964,8 Ribu';
-                        return `Tingkat Pengangguran Terbuka (TPT) Kabupaten Banyuwangi pada tahun ${curYear} berada pada angka ${curVal}%${deltaPhrase}. Kinerja penyerapan tenaga kerja didukung oleh Tingkat Partisipasi Angkatan Kerja (TPAK) sebesar ${tpak} dengan total penduduk bekerja mencapai ${work} jiwa.`;
+                        return `Tingkat Pengangguran Terbuka (TPT) ${rawRegionName} pada tahun ${curYear} berada pada angka ${curVal}%${deltaPhrase}. Kinerja penyerapan tenaga kerja didukung oleh Tingkat Partisipasi Angkatan Kerja (TPAK) sebesar ${tpak} dengan total penduduk bekerja mencapai ${work} jiwa.`;
                     }
                     case 4: { // Tingkat Kemiskinan
                         const trend = isNeg ? 'berkurang/menurun' : 'mengalami pergerakan';
                         const deltaPhrase = hasDelta ? `, ${trend} sebesar ${curDelta} dibandingkan tahun sebelumnya` : '';
                         const ppl = (cfg.metrics && cfg.metrics[0]) ? cfg.metrics[0].value : '106,6 Ribu';
                         const gk = (cfg.metrics && cfg.metrics[1]) ? cfg.metrics[1].value : 'Rp 470.713';
-                        return `Persentase penduduk miskin (P0) di Kabupaten Banyuwangi pada tahun ${curYear} tercatat sebesar ${curVal}%${deltaPhrase}. Jumlah warga miskin tercatat sebanyak ${ppl} jiwa pada batas Garis Kemiskinan ${gk}/kapita/bulan.`;
+                        return `Persentase penduduk miskin (P0) di ${rawRegionName} pada tahun ${curYear} tercatat sebesar ${curVal}%${deltaPhrase}. Jumlah warga miskin tercatat sebanyak ${ppl} jiwa pada batas Garis Kemiskinan ${gk}/kapita/bulan.`;
                     }
                     case 5: { // IPM
                         const deltaPhrase = hasDelta ? `, meningkat sebesar ${curDelta} dari tahun sebelumnya` : '';
@@ -2727,23 +3079,23 @@
                         const tier = numVal >= 80 ? 'Sangat Tinggi' : (numVal >= 70 ? 'Tinggi' : 'Sedang');
                         const uhh = (cfg.metrics && cfg.metrics[1]) ? cfg.metrics[1].value : '71,38 Tahun';
                         const rls = (cfg.metrics && cfg.metrics[2]) ? cfg.metrics[2].value : '7,78 Tahun';
-                        return `Indeks Pembangunan Manusia (IPM) Kabupaten Banyuwangi pada tahun ${curYear} mencapai ${cleanCurVal} Poin${deltaPhrase} (status '${tier}'). Capaian ini ditopang oleh Umur Harapan Hidup (UHH) ${uhh} dan Rata-rata Lama Sekolah (RLS) ${rls}.`;
+                        return `Indeks Pembangunan Manusia (IPM) ${rawRegionName} pada tahun ${curYear} mencapai ${cleanCurVal} Poin${deltaPhrase} (status '${tier}'). Capaian ini ditopang oleh Umur Harapan Hidup (UHH) ${uhh} dan Rata-rata Lama Sekolah (RLS) ${rls}.`;
                     }
                     case 6: { // Realisasi Investasi
                         const deltaPhrase = hasDelta ? ` (${curDelta} dibandingkan periode lalu)` : '';
                         const pmdn = (cfg.metrics && cfg.metrics[0]) ? cfg.metrics[0].value : 'Rp 3.240 Miliar';
                         const pma = (cfg.metrics && cfg.metrics[1]) ? cfg.metrics[1].value : 'Rp 110 Miliar';
-                        return `Total realisasi penanaman modal fisik di Kabupaten Banyuwangi pada tahun ${curYear} tercatat sebesar ${curVal.startsWith('Rp') ? curVal : 'Rp ' + curVal} ${curUnit}${deltaPhrase}. Realisasi modal didominasi oleh investasi dalam negeri (PMDN) sebesar ${pmdn} dan penanaman modal asing (PMA) sebesar ${pma}.`;
+                        return `Total realisasi penanaman modal fisik di ${rawRegionName} pada tahun ${curYear} tercatat sebesar ${curVal.startsWith('Rp') ? curVal : 'Rp ' + curVal} ${curUnit}${deltaPhrase}. Realisasi modal didominasi oleh investasi dalam negeri (PMDN) sebesar ${pmdn} dan penanaman modal asing (PMA) sebesar ${pma}.`;
                     }
                     case 7: { // Pertumbuhan Investasi
                         const numVal = parseFloat(String(cleanCurVal).replace(',', '.'));
                         const note = numVal >= 0
                             ? 'mencerminkan ekspansi positif minat pemodal dan perluasan skala usaha di daerah'
                             : 'mencerminkan dinamika siklus penyelesaian proyek modal fisik dan evaluasi perizinan usaha di daerah';
-                        return `Laju pertumbuhan investasi tahunan Kabupaten Banyuwangi pada tahun ${curYear} tercatat sebesar ${curVal}% (status ${curStatus}). Pergerakan laju investasi ini ${note}.`;
+                        return `Laju pertumbuhan investasi tahunan ${rawRegionName} pada tahun ${curYear} tercatat sebesar ${curVal}% (status ${curStatus}). Pergerakan laju investasi ini ${note}.`;
                     }
                     default:
-                        return cfg.insight || `Capaian indikator ${cfg.name} Kabupaten Banyuwangi pada tahun ${curYear} tercatat sebesar ${curVal} ${curUnit}. Data ini mencerminkan stabilitas indikator makro daerah yang terverifikasi resmi.`;
+                        return cfg.insight || `Capaian indikator ${cfg.name} ${rawRegionName} pada tahun ${curYear} tercatat sebesar ${curVal} ${curUnit}. Data ini mencerminkan stabilitas indikator makro daerah yang terverifikasi resmi.`;
                 }
             }
             const insightText = buildDynamicInsightText(idx, cfg, curVal, curUnit, curDelta, curStatus, curYear);
@@ -2752,7 +3104,7 @@
             const chartUnit = cfg.chartUnit || (cfg.components && cfg.components[0] ? cfg.components[0].unit : '%');
             const years = (cfg.annualSeries && cfg.annualSeries.length) ? cfg.annualSeries.map(s => s.year) : [2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024];
             const chartSeries = (cfg.chartSeries && cfg.chartSeries.length) ? cfg.chartSeries : [
-                { name: `Kabupaten Banyuwangi (${cfg.name})`, values: cfg.annualSeries ? cfg.annualSeries.map(s => s.value) : [], style: 'primary' }
+                { name: `${rawRegionName} (${cfg.name})`, values: cfg.annualSeries ? cfg.annualSeries.map(s => s.value) : [], style: 'primary' }
             ];
             const trendChartHtml = renderDetailTrendChart(chartSeries, years, chartUnit);
 
@@ -4991,7 +5343,7 @@
                 }).catch(e => console.warn('Gagal memuat dataset kecamatan se-Jatim:', e));
         }
 
-        let selectedRegionCode = '35.10'; // Default: Kabupaten Banyuwangi
+        let selectedRegionCode = window.__ACTIVE_REGION_CODE__ || '35.10';
         let selectedDistrictName = districtList.length > 0 ? (districtList[0].name || districtList[0].nama_kecamatan) : 'Banyuwangi';
         let activeMode = 'Thematic Layer';
         let legendReversed = false;
@@ -5257,6 +5609,16 @@
 
         if (typeof L !== 'undefined') {
             try {
+                // Bersihkan peta aktif sebelumnya jika ada (mencegah error Leaflet already initialized saat pindah menu)
+                if (window.__activeLeafletMap) {
+                    try { window.__activeLeafletMap.remove(); } catch (e) { }
+                    window.__activeLeafletMap = null;
+                }
+                const containerEl = document.getElementById('leaflet-osm-map');
+                if (containerEl && containerEl._leaflet_id) {
+                    containerEl._leaflet_id = null;
+                }
+
                 // Bounds Jawa Timur resmi (mencakup pulau Bawean Gresik & kepulauan Sumenep)
                 const maxPanBounds = L.latLngBounds([[-9.5, 110.0], [-4.8, 116.8]]);
 
@@ -5270,20 +5632,12 @@
                     maxBounds: maxPanBounds,
                     maxBoundsViscosity: 0.8
                 });
+                window.__activeLeafletMap = map;
 
-                // Seluruh Peta Dasar 100% Bebas Watermark & Bebas API Key (OpenStreetMap & Esri ArcGIS)
+                // 4 Tipe Peta Dasar Esensial (100% Bebas Watermark & Bebas API Key)
                 const basemaps = {
                     'osm': L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
                         maxZoom: 19,
-                        attribution: ''
-                    }),
-                    'osm-hot': L.tileLayer('https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png', {
-                        maxZoom: 19,
-                        subdomains: 'abc',
-                        attribution: ''
-                    }),
-                    'opentopomap': L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
-                        maxZoom: 17,
                         attribution: ''
                     }),
                     'mapid-red': L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
@@ -5294,23 +5648,10 @@
                         maxZoom: 16,
                         attribution: ''
                     }),
-                    'carto-light': L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
-                        maxZoom: 16,
-                        attribution: ''
-                    }),
-                    'carto-dark': L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
-                        maxZoom: 16,
-                        attribution: ''
-                    }),
                     'esri-sat': L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
                         maxZoom: 19,
                         attribution: ''
-                    }),
-                    'esri-gray': L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
-                        maxZoom: 16,
-                        attribution: ''
-                    }),
-                    'canvas-clean': L.layerGroup()
+                    })
                 };
                 let currentBasemapLayer = basemaps[currentBasemapKey] || basemaps['osm'];
                 currentBasemapLayer.addTo(map);
@@ -5359,7 +5700,10 @@
                 });
 
                 layerBoundaries = L.layerGroup();
-                layerMarkers = L.layerGroup().addTo(map);
+                layerMarkers = L.layerGroup();
+                if (cbMarkers && cbMarkers.checked) {
+                    layerMarkers.addTo(map);
+                }
                 layerDistricts = L.layerGroup();
                 layerHotspots = L.layerGroup();
 
@@ -5492,7 +5836,7 @@
                 const r = jatimRegions.find(item => item.kode === k);
                 const rCls = getRegionClass(r);
                 const rColor = classColors[rCls] || '#2563eb';
-                const isCur = (k === '35.10');
+                const isCur = (k === (window.__ACTIVE_REGION_CODE__ || '35.10'));
                 const isSel = (k === selectedRegionCode);
                 ply.setStyle({
                     fillColor: rColor,
@@ -5564,7 +5908,7 @@
                     const info = getRegionClassification(reg, currentIndicatorKey);
                     const pal = getActivePalette();
                     const isSelected = (code === selectedRegionCode);
-                    const isCurrent = (code === '35.10');
+                    const isCurrent = (code === (window.__ACTIVE_REGION_CODE__ || '35.10'));
                     const baseOpacity = pal.fillOpacity !== undefined ? pal.fillOpacity : 0.65;
                     const baseStroke = pal.strokeColor || '#334155';
                     const baseWeight = pal.strokeWeight || 1.6;
@@ -5613,7 +5957,7 @@
                     layer.on('mouseout', function () {
                         if (activeBreakoutCityCode !== null) return;
                         if (code !== selectedRegionCode) {
-                            const isCurrent = (code === '35.10');
+                            const isCurrent = (code === (window.__ACTIVE_REGION_CODE__ || '35.10'));
                             const pal = getActivePalette();
                             const currInfo = getRegionClassification(reg, currentIndicatorKey);
                             const baseOpacity = pal.fillOpacity !== undefined ? pal.fillOpacity : 0.65;
@@ -5672,7 +6016,7 @@
                 }
 
                 const isSelected = (region.kode === selectedRegionCode);
-                const isCurrent = (region.kode === '35.10');
+                const isCurrent = (region.kode === (window.__ACTIVE_REGION_CODE__ || '35.10'));
                 const isDimmed = (activeBreakoutCityCode !== null && region.kode !== activeBreakoutCityCode);
                 const isHidden = (activeBreakoutCityCode !== null && region.kode === activeBreakoutCityCode);
 
@@ -5692,6 +6036,8 @@
 
                 const tierClass = 'tier-' + (info.cls >= 4 ? 'red' : (info.cls === 3 ? 'orange' : (info.cls === 2 ? 'yellow' : 'green')));
                 const shortName = region.nama.replace('Kabupaten ', 'Kab. ').replace('Kota ', 'Kota ');
+                const hasSeparateLabels = cbLabels && cbLabels.checked;
+                const nametagHtml = hasSeparateLabels ? '' : `<div class="gis-halo-nametag">${shortName}</div>`;
 
                 // Balon GIS tanpa angka - Ikon pin lokasi bersih & elegan
                 const haloIcon = L.divIcon({
@@ -5705,12 +6051,12 @@
                                     <circle cx="12" cy="10" r="3" fill="#ffffff"></circle>
                                 </svg>
                             </div>
-                            <div class="gis-halo-nametag">${shortName}</div>
+                            ${nametagHtml}
                         </div>
                     `,
-                    iconSize: [44, 44],
-                    iconAnchor: [22, 22],
-                    popupAnchor: [0, -22]
+                    iconSize: [36, 36],
+                    iconAnchor: [18, 18],
+                    popupAnchor: [0, -18]
                 });
 
                 const marker = L.marker([lat, lng], {
@@ -6163,8 +6509,7 @@
             const rank = sorted.findIndex(r => r.kode === code) + 1;
 
             // Logo Pemda
-            const cleanName = reg.nama.toLowerCase().replace('kabupaten ', '').replace('kota ', '').trim().replace(/\s+/g, '_');
-            const logoUrl = `assets/img/pemda/${cleanName}.png`;
+            const logoUrl = typeof getLogoPemdaUrl === 'function' ? getLogoPemdaUrl(reg.kode || reg.nama) : ((typeof BASE_URL !== 'undefined' ? BASE_URL : '') + '/assets/img/Logo%20Pemda/Jawa%20Timur.png');
 
             // Data Indikator Lengkap
             const metricsList = [
@@ -6192,7 +6537,7 @@
                 <div class="gis-detail-modal-content" style="text-align:left; font-family:'Plus Jakarta Sans', sans-serif;">
                     <div style="display:flex; align-items:center; gap:14px; margin-bottom:14px; padding-bottom:12px; border-bottom:1px solid #e2e8f0;">
                         <div style="width:48px; height:48px; flex-shrink:0; background:#f1f5f9; border-radius:10px; display:flex; align-items:center; justify-content:center; border:1px solid #cbd5e1; overflow:hidden;">
-                            <img src="${logoUrl}" onerror="this.onerror=null; this.src='assets/img/pemda/jawa_timur.png';" style="max-width:38px; max-height:38px; object-fit:contain;" alt="Logo ${reg.nama}">
+                            <img src="${logoUrl}" onerror="this.onerror=null; this.src='${typeof getLogoPemdaUrl === 'function' ? getLogoPemdaUrl('Jawa Timur') : ''}';" style="max-width:38px; max-height:38px; object-fit:contain;" alt="Logo ${reg.nama}">
                         </div>
                         <div style="flex:1;">
                             <h3 style="margin:0 0 2px 0; font-size:17px; font-weight:800; color:#0f172a;">${reg.nama}</h3>
@@ -6335,7 +6680,7 @@
                 if (!ply) return;
                 const r = jatimRegions.find(item => item.kode === k);
                 const info = getRegionClassification(r, currentIndicatorKey);
-                const isCur = (k === '35.10');
+                const isCur = (k === (window.__ACTIVE_REGION_CODE__ || '35.10'));
                 const isSel = (k === selectedRegionCode);
                 const baseOpacity = pal.fillOpacity !== undefined ? pal.fillOpacity : 0.65;
                 const baseStroke = pal.strokeColor || '#334155';
@@ -6524,7 +6869,7 @@
                 if (!ply) return;
                 const r = jatimRegions.find(item => item.kode === k);
                 const rInfo = getRegionClassification(r, currentIndicatorKey);
-                const isCur = (k === '35.10');
+                const isCur = (k === (window.__ACTIVE_REGION_CODE__ || '35.10'));
                 const isSel = (k === code);
                 const baseOpacity = pal.fillOpacity !== undefined ? pal.fillOpacity : 0.65;
                 const baseStroke = pal.strokeColor || '#334155';
@@ -6743,6 +7088,13 @@
         };
 
         // 8. Layer Controls & Toggles
+        function updateActiveLayerBadge() {
+            const badge = document.getElementById('layer-active-badge');
+            if (!badge) return;
+            const count = document.querySelectorAll('.map-layer-cb:checked').length;
+            badge.textContent = `${count} aktif`;
+        }
+
         if (cbOsm) {
             cbOsm.addEventListener('change', () => {
                 if (!map || !currentBasemapLayer) return;
@@ -6751,6 +7103,7 @@
                 } else {
                     if (map.hasLayer(currentBasemapLayer)) map.removeLayer(currentBasemapLayer);
                 }
+                updateActiveLayerBadge();
             });
         }
         if (cbBoundaries) {
@@ -6771,22 +7124,34 @@
                         map.removeLayer(layerKecamatanBoundaries);
                     }
                 }
+                updateActiveLayerBadge();
             });
         }
         if (cbMarkers) {
             cbMarkers.addEventListener('change', () => {
                 if (!map || !layerMarkers) return;
                 if (cbMarkers.checked) {
-                    map.addLayer(layerMarkers);
+                    if (!map.hasLayer(layerMarkers)) map.addLayer(layerMarkers);
+                    renderMarkers();
                 } else {
-                    map.removeLayer(layerMarkers);
+                    if (map.hasLayer(layerMarkers)) map.removeLayer(layerMarkers);
                 }
+                updateActiveLayerBadge();
             });
         }
         if (cbLabels) {
             cbLabels.addEventListener('change', () => {
-                const pins = document.querySelectorAll('.custom-gis-balloon, .custom-osm-pin, .custom-kec-pin');
-                pins.forEach(p => p.style.display = cbLabels.checked ? 'block' : 'none');
+                if (!map || !layerLabels) return;
+                if (cbLabels.checked) {
+                    if (!map.hasLayer(layerLabels)) map.addLayer(layerLabels);
+                    renderPolygonLabels();
+                } else {
+                    if (map.hasLayer(layerLabels)) map.removeLayer(layerLabels);
+                }
+                if (cbMarkers && cbMarkers.checked) {
+                    renderMarkers();
+                }
+                updateActiveLayerBadge();
             });
         }
         if (cbHotspot) {
@@ -6813,8 +7178,10 @@
                     map.removeLayer(layerHotspots);
                     if (hotspotBox) hotspotBox.style.display = 'none';
                 }
+                updateActiveLayerBadge();
             });
         }
+        updateActiveLayerBadge();
 
         // Tampilan Angka Balon GIS
         if (pinDisplaySelect) {
@@ -6873,9 +7240,10 @@
                     if (map) map.setView([-7.75, 112.75], 8);
                     updateMarkerVisibilityByZoom(false);
                 } else if (mapLevel === 'Kecamatan') {
-                    selectRegion('35.10', true);
-                    if (polygonLayers['35.10'] && polygonLayers['35.10'].getBounds) {
-                        map.fitBounds(polygonLayers['35.10'].getBounds(), { padding: [30, 30] });
+                    const initCode = window.__ACTIVE_REGION_CODE__ || '35.10';
+                    selectRegion(initCode, true);
+                    if (polygonLayers[initCode] && polygonLayers[initCode].getBounds) {
+                        map.fitBounds(polygonLayers[initCode].getBounds(), { padding: [30, 30] });
                     } else if (map) {
                         map.fitBounds([[-8.78, 113.88], [-7.72, 114.61]], { padding: [30, 30] });
                     }
@@ -6932,7 +7300,8 @@
         // Reset Location
         if (btnResetLocation) {
             btnResetLocation.addEventListener('click', () => {
-                selectRegion('35.10');
+                const initCode = window.__ACTIVE_REGION_CODE__ || '35.10';
+                selectRegion(initCode);
                 if (map) map.setView([-7.75, 112.75], 8);
             });
         }
@@ -7030,7 +7399,7 @@
                             const val = getRegionValue(r, metric);
                             const info = getRegionClassification(r, metric);
                             const isSel = (r.kode === selectedRegionCode);
-                            const isCur = (r.kode === '35.10');
+                            const isCur = (r.kode === (window.__ACTIVE_REGION_CODE__ || '35.10'));
                             const barColor = isSel ? '#0f172a' : (isCur ? '#0d9488' : info.color);
                             const formattedVal = formatIndicatorValue(val, metric, true);
                             return `
@@ -7079,7 +7448,7 @@
         renderLegend();
         renderMarkers();
         updateMarkerVisibilityByZoom(false); // Zoom out awal: hanya kab/kota
-        selectRegion('35.10');
+        selectRegion(window.__ACTIVE_REGION_CODE__ || '35.10');
         renderMapComparisonChart();
 
         // Load Real Administrative Boundaries GeoJSON (Hanya Batas Wilayah Riil)

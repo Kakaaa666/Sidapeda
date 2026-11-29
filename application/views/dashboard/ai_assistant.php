@@ -16,7 +16,7 @@ $sectorList = !empty($sectors) ? $sectors : (!empty($active_sectors) ? $active_s
             </div>
             <div>
                 <h3 style="font: 700 18px 'Plus Jakarta Sans', sans-serif; color: #0f2942; margin: 0 0 3px; letter-spacing: -0.01em;">Asisten Analisis Ekonomi</h3>
-                <p style="font-size: 12px; color: #64748b; margin: 0;">Hasilkan telaah analitis dan rekomendasi kebijakan daerah berbasis data riil Kabupaten Banyuwangi.</p>
+                <p style="font-size: 12px; color: #64748b; margin: 0;">Hasilkan telaah analitis dan rekomendasi kebijakan daerah berbasis data riil <?= htmlspecialchars($nama_wilayah ?? 'Kabupaten Banyuwangi') ?>.</p>
             </div>
         </div>
     </div>
@@ -116,16 +116,16 @@ $sectorList = !empty($sectors) ? $sectors : (!empty($active_sectors) ? $active_s
             <div style="margin-bottom: 16px;">
                 <span style="font-size: 11px; font-weight: 600; color: #64748b; margin-bottom: 6px; display: block;">Contoh Pertanyaan Cepat:</span>
                 <div class="ai-chips-list" style="display: flex; gap: 6px; flex-wrap: wrap;">
-                    <button type="button" class="ai-prompt-chip" data-method="all" data-focus="kebijakan" data-prompt="Apa rumusan strategi kebijakan prioritas RKPD Kabupaten Banyuwangi berbasis temuan metode ekonometrik ini?">
+                    <button type="button" class="ai-prompt-chip" data-method="all" data-focus="kebijakan" data-prompt="Apa rumusan strategi kebijakan prioritas RKPD <?= htmlspecialchars($nama_wilayah ?? 'Kabupaten Banyuwangi') ?> berbasis temuan metode ekonometrik ini?">
                         Prioritas Kebijakan RKPD
                     </button>
                     <button type="button" class="ai-prompt-chip" data-method="lq" data-focus="hilirisasi" data-prompt="Identifikasi sektor mana yang memiliki LQ tertinggi dan bagaimana strategi hilirisasi produknya agar nilai tambah meningkat?">
                         Hilirisasi Sektor Basis LQ
                     </button>
-                    <button type="button" class="ai-prompt-chip" data-method="korelasi" data-focus="ketenagakerjaan" data-prompt="Bagaimana pengaruh pertumbuhan ekonomi terhadap penyerapan tenaga kerja dan penurunan angka pengangguran di Banyuwangi?">
+                    <button type="button" class="ai-prompt-chip" data-method="korelasi" data-focus="ketenagakerjaan" data-prompt="Bagaimana pengaruh pertumbuhan ekonomi terhadap penyerapan tenaga kerja dan penurunan angka pengangguran di <?= htmlspecialchars(str_replace(['Kabupaten ', 'Kota '], '', $nama_wilayah ?? 'Banyuwangi')) ?>?">
                         Dampak Pertumbuhan vs TPT
                     </button>
-                    <button type="button" class="ai-prompt-chip" data-method="shift_share" data-focus="komprehensif" data-prompt="Uraikan interpretasi dari angka Regional Shift dan Bauran Industri Banyuwangi terhadap ketahanan ekonomi.">
+                    <button type="button" class="ai-prompt-chip" data-method="shift_share" data-focus="komprehensif" data-prompt="Uraikan interpretasi dari angka Regional Shift dan Bauran Industri <?= htmlspecialchars(str_replace(['Kabupaten ', 'Kota '], '', $nama_wilayah ?? 'Banyuwangi')) ?> terhadap ketahanan ekonomi.">
                         Daya Saing Regional Shift
                     </button>
                     <button type="button" class="ai-prompt-chip" data-method="klassen" data-focus="mitigasi" data-prompt="Sektor apa saja yang masuk Kuadran IV Klassen dan bagaimana rekomendasi program intervensi untuk mengentaskannya?">
@@ -137,7 +137,7 @@ $sectorList = !empty($sectors) ? $sectors : (!empty($active_sectors) ? $active_s
             <!-- BARIS 4: ACTION BAR (PROPORSIONAL, TEPAT, & EFISIEN) -->
             <div style="display: flex; align-items: center; justify-content: space-between; border-top: 1px solid #e2e8f0; padding-top: 14px; gap: 12px; flex-wrap: wrap;">
                 <div style="font-size: 11.5px; color: #64748b;">
-                    Data diolah langsung dari indikator riil pembangunan Kabupaten Banyuwangi.
+                    Data diolah langsung dari indikator riil pembangunan <?= htmlspecialchars($nama_wilayah ?? 'Kabupaten Banyuwangi') ?>.
                 </div>
                 <div style="display: flex; gap: 8px;">
                     <button type="button" id="btn-reset-ai" class="button secondary" style="height: 36px; padding: 0 14px; font-size: 12px; border-radius: 6px;">
@@ -167,7 +167,7 @@ $sectorList = !empty($sectors) ? $sectors : (!empty($active_sectors) ? $active_s
             <div style="background: #0f2942; color: #ffffff; padding: 14px 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
                 <div>
                     <div style="font-size: 10px; font-weight: 700; color: #94a3b8; letter-spacing: 0.06em; text-transform: uppercase;">
-                        PEMERINTAH KABUPATEN BANYUWANGI • SIDAPEDA
+                        PEMERINTAH <?= strtoupper(htmlspecialchars($nama_wilayah ?? 'KABUPATEN BANYUWANGI')) ?> • SIDAPEDA
                     </div>
                     <div style="font-size: 15px; font-weight: 700; color: #ffffff; margin-top: 2px;">
                         TELAAH ANALISIS EKONOMI DAERAH
@@ -207,7 +207,7 @@ $sectorList = !empty($sectors) ? $sectors : (!empty($active_sectors) ? $active_s
 
             <!-- FOOTER LAPORAN -->
             <div style="background: #f8fafc; border-top: 1px solid #e2e8f0; padding: 10px 20px; font-size: 11px; color: #64748b; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
-                <span>Dokumen diolah oleh Sistem Intelijen Ekonomi Sidapeda Kabupaten Banyuwangi.</span>
+                <span>Dokumen diolah oleh Sistem Intelijen Ekonomi Sidapeda <?= htmlspecialchars($nama_wilayah ?? 'Kabupaten Banyuwangi') ?>.</span>
                 <button type="button" onclick="document.getElementById('economic-ai-assistant').scrollIntoView({behavior:'smooth'})" style="background: none; border: none; color: #0284c7; font-weight: 600; cursor: pointer; font-size: 11.5px; padding: 0;">
                     Kembali ke Atas ↑
                 </button>

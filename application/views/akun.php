@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Akun Sistem — Dashboard Ekonomi Daerah Kabupaten Banyuwangi</title>
+    <title>Akun Sistem — Dashboard Ekonomi Daerah <?= htmlspecialchars($nama_wilayah ?? 'Kabupaten Banyuwangi') ?></title>
     <link rel="shortcut icon" href="<?= base_url('favicon.ico') ?>">
     <link rel="icon" type="image/svg+xml" href="<?= base_url('assets/img/favicon.svg') ?>">
     <link rel="icon" type="image/png" sizes="48x48" href="<?= base_url('assets/img/favicon-48.png') ?>">
@@ -488,7 +488,7 @@
                     <select id="reg_wilayah" name="kode_wilayah" class="form-input" style="padding-left:14px; padding-right:14px;">
                         <?php if (!empty($kab_kota)): ?>
                             <?php foreach ($kab_kota as $item): ?>
-                                <option value="<?= htmlspecialchars($item['kode']) ?>" <?= ($item['kode'] === '35.10') ? 'selected' : '' ?>>
+                                <option value="<?= htmlspecialchars($item['kode']) ?>" <?= ($item['kode'] === ($active_kode_wilayah ?? '35.10')) ? 'selected' : '' ?>>
                                     <?= htmlspecialchars($item['kode']) ?> — <?= htmlspecialchars($item['nama']) ?>
                                 </option>
                             <?php endforeach; ?>
@@ -509,7 +509,7 @@
         <div class="login-footer">
             <div class="gov-seal">
                 SISTEM INFORMASI DATA & ANALISIS PEMBANGUNAN DAERAH<br>
-                <strong>BAPPEDA &bull; PEMERINTAH KABUPATEN BANYUWANGI</strong>
+                <strong>BAPPEDA &bull; PEMERINTAH <?= strtoupper(htmlspecialchars($nama_wilayah ?? 'KABUPATEN BANYUWANGI')) ?></strong>
             </div>
         </div>
     </div>

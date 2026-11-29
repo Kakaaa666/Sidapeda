@@ -10,12 +10,13 @@ class Prospek_ekonomi extends MY_Controller {
         $sectors = $this->M_economy->get_sectors();
         $prospek_records = $this->M_economy->get_prospek_records($status);
         $trash_count = $this->M_economy->count_trash_prospek();
+        $nama_wilayah = $this->M_economy->get_nama_wilayah();
 
         $data = array(
             'active_page' => 'prospek_ekonomi',
             'title' => 'Prospek Perekonomian',
             'eyebrow' => 'FORECASTING & SCENARIO',
-            'subtitle' => 'Uji tren historis, skenario ekonomi, dan kelola dataset proyeksi tahunan Kabupaten Banyuwangi.',
+            'subtitle' => 'Uji tren historis, skenario ekonomi, dan kelola dataset proyeksi tahunan ' . htmlspecialchars($nama_wilayah) . '.',
             'years' => $years,
             'series' => $series,
             'sectors' => $sectors,

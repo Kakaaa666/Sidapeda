@@ -12,13 +12,13 @@
     <link rel="apple-touch-icon" href="<?= base_url('assets/img/favicon-192.png') ?>">
     <link rel="stylesheet" href="<?= base_url('assets/css/style.css?v=' . (file_exists(FCPATH . 'assets/css/style.css') ? filemtime(FCPATH . 'assets/css/style.css') : time())) ?>">
     <link rel="stylesheet" href="<?= base_url('assets/vendor/sweetalert2/sweetalert2.min.css') ?>">
-    <?php if (isset($active_page) && $active_page === 'peta_ekonomi'): ?>
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
-    <?php endif; ?>
     <script src="<?= base_url('assets/vendor/sweetalert2/sweetalert2.all.min.js') ?>"></script>
     <script>
         const BASE_URL = '<?= rtrim(base_url(), '/') ?>';
         const SITE_URL = '<?= rtrim(site_url(), '/') ?>';
+        window.__ACTIVE_REGION_CODE__ = <?= json_encode($active_kode_wilayah ?? '35.10') ?>;
+        window.__ACTIVE_REGION_NAME__ = <?= json_encode($nama_wilayah ?? 'Kabupaten Banyuwangi') ?>;
 
         function confirmLogout(event, targetUrl) {
             if (event) {
@@ -56,6 +56,7 @@
     </script>
 </head>
 <body>
+<div id="app-progress-bar" class="app-progress-bar"></div>
 
 <div class="app-shell">
     <!-- SIDEBAR -->

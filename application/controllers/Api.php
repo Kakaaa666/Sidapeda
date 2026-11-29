@@ -368,5 +368,26 @@ class Api extends CI_Controller {
             $this->json_response(array('status' => 'error', 'message' => 'Gagal menghapus wilayah permanen.'), 500);
         }
     }
+
+    public function set_active_region() {
+        $kode = trim($this->input->post('kode_wilayah') ?: $this->input->get('kode_wilayah'));
+        if (!empty($kode)) {
+            $this->session->set_userdata('active_kode_wilayah', $kode);
+            $user = $this->session->userdata('user_logged');
+            if ($user) {
+                $user['kode_wilayah'] = $kode;
+                $this->session->set_userdata('user_logged', $user);
+            }
+            $nama = $this->M_economy->get_nama_wilayah($kode);
+            $this->json_response(array(
+                'status' => 'success',
+                'kode_wilayah' => $kode,
+                'nama_wilayah' => $nama,
+                'message' => 'Wilayah aktif berhasil diubah ke ' . $nama
+            ));
+            return;
+        }
+        $this->json_response(array('status' => 'error', 'message' => 'Kode wilayah tidak valid.'), 400);
+    }
 }
 

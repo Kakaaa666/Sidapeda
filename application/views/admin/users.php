@@ -335,7 +335,7 @@
                         <select name="kode_wilayah" id="add-user-wilayah">
                             <?php if (!empty($kab_kota)): ?>
                                 <?php foreach ($kab_kota as $item): ?>
-                                    <option value="<?= htmlspecialchars($item['kode']) ?>" <?= ($item['kode'] === '35.10') ? 'selected' : '' ?>>
+                                    <option value="<?= htmlspecialchars($item['kode']) ?>" <?= ($item['kode'] === ($active_kode_wilayah ?? '35.10')) ? 'selected' : '' ?>>
                                         <?= htmlspecialchars($item['kode']) ?> — <?= htmlspecialchars($item['nama']) ?>
                                     </option>
                                 <?php endforeach; ?>

@@ -72,7 +72,7 @@
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
                     <div>
                         <small>Cakupan Administrasi</small>
-                        <strong>Kabupaten Banyuwangi</strong>
+                        <strong><?= htmlspecialchars($nama_wilayah ?? 'Kabupaten Banyuwangi') ?></strong>
                     </div>
                 </div>
             </div>
@@ -141,14 +141,14 @@
                             </svg>
                         </div>
                         <div class="paper-brand-text">
-                            <span class="gov-title">PEMERINTAH KABUPATEN BANYUWANGI</span>
+                            <span class="gov-title">PEMERINTAH <?= strtoupper(htmlspecialchars($nama_wilayah ?? 'KABUPATEN BANYUWANGI')) ?></span>
                             <strong class="agency-title">BADAN PERENCANAAN PEMBANGUNAN DAERAH</strong>
                             <span class="system-sub">Sistem Informasi Data Pembangunan Daerah (SI-DAPEDA)</span>
                         </div>
                     </div>
                     <div class="paper-stamp">
                         <span class="official-badge">DOKUMEN RESMI</span>
-                        <span class="doc-code">REG: DPD/BWI/<?= date('Y') ?>/EKON</span>
+                        <span class="doc-code">REG: DPD/<?= strtoupper(substr(str_replace(['Kabupaten ', 'Kota '], '', $nama_wilayah ?? 'BWI'), 0, 3)) ?>/<?= date('Y') ?>/EKON</span>
                         <span class="doc-class">Klasifikasi: Terbuka (Publik)</span>
                     </div>
                 </div>
@@ -161,12 +161,12 @@
                         <span id="rep-paper-badge" class="paper-badge">PERKEMBANGAN EKONOMI DAERAH • 2024</span>
                     </div>
                     <h1 id="rep-paper-heading" class="paper-h1">Perkembangan Ekonomi Daerah</h1>
-                    <p class="paper-desc">Telaah Kinerja Makro, Struktur Sektoral PDRB, dan Rekomendasi Kebijakan Daerah Kabupaten Banyuwangi</p>
+                    <p class="paper-desc">Telaah Kinerja Makro, Struktur Sektoral PDRB, dan Rekomendasi Kebijakan Daerah <?= htmlspecialchars($nama_wilayah ?? 'Kabupaten Banyuwangi') ?></p>
 
                     <div class="paper-meta-grid">
                         <div class="meta-item">
                             <small>WILAYAH ANALISIS</small>
-                            <strong>Kabupaten Banyuwangi</strong>
+                            <strong><?= htmlspecialchars($nama_wilayah ?? 'Kabupaten Banyuwangi') ?></strong>
                         </div>
                         <div class="meta-item">
                             <small>STATUS DOKUMEN</small>
@@ -191,7 +191,7 @@
                     </div>
                     <div class="paper-callout">
                         <p id="rep-text-summary">
-                            Pada tahun <strong id="rep-sum-year">2024</strong>, kinerja makro ekonomi Kabupaten Banyuwangi mencatat pertumbuhan sebesar <strong id="rep-sum-growth">5,18%</strong>. Capaian ini menunjukkan pemulihan stabil pasca-pandemi yang didukung akselerasi sektor pariwisata, pertanian tangguh, dan iklim investasi yang kondusif.
+                            Pada tahun <strong id="rep-sum-year">2024</strong>, kinerja makro ekonomi <?= htmlspecialchars($nama_wilayah ?? 'Kabupaten Banyuwangi') ?> mencatat pertumbuhan sebesar <strong id="rep-sum-growth">5,18%</strong>. Capaian ini menunjukkan pemulihan stabil pasca-pandemi yang didukung akselerasi sektor pariwisata, pertanian tangguh, dan iklim investasi yang kondusif.
                         </p>
                     </div>
                 </section>
@@ -270,7 +270,7 @@
                             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
                         </div>
                         <p id="rep-text-outlook" class="outlook-text">
-                            Berdasarkan pemodelan proyeksi tren berkala, pertumbuhan ekonomi Kabupaten Banyuwangi diproyeksikan bergerak stabil pada rentang 5,10% – 5,45% untuk horizon 2025. Perluasan hilirisasi agroindustri dan stabilisasi harga bahan pokok menjadi faktor penentu tercapainya skenario optimistis.
+                            Berdasarkan pemodelan proyeksi tren berkala, pertumbuhan ekonomi <?= htmlspecialchars($nama_wilayah ?? 'Kabupaten Banyuwangi') ?> diproyeksikan bergerak stabil pada rentang 5,10% – 5,45% untuk horizon 2025. Perluasan hilirisasi agroindustri dan stabilisasi harga bahan pokok menjadi faktor penentu tercapainya skenario optimistis.
                         </p>
                     </div>
                 </section>
@@ -313,17 +313,17 @@
                             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
                             <div>
                                 <strong>Otoritas Dokumen Sistem SI-DAPEDA</strong>
-                                <p>Dokumen ini diterbitkan secara otomatis dan terverifikasi oleh Sistem Informasi Data Pembangunan Daerah Kabupaten Banyuwangi.</p>
+                                <p>Dokumen ini diterbitkan secara otomatis dan terverifikasi oleh Sistem Informasi Data Pembangunan Daerah <?= htmlspecialchars($nama_wilayah ?? 'Kabupaten Banyuwangi') ?>.</p>
                             </div>
                         </div>
                     </div>
                     <div class="sign-right">
                         <div class="sign-meta">
-                            <p class="sign-place-date">Banyuwangi, <?= date('d F Y') ?></p>
-                            <p class="sign-role">Kepala Badan Perencanaan Pembangunan Daerah<br>Kabupaten Banyuwangi</p>
+                            <p class="sign-place-date"><?= htmlspecialchars(str_replace(['Kabupaten ', 'Kota '], '', $nama_wilayah ?? 'Banyuwangi')) ?>, <?= date('d F Y') ?></p>
+                            <p class="sign-role">Kepala Badan Perencanaan Pembangunan Daerah<br><?= htmlspecialchars($nama_wilayah ?? 'Kabupaten Banyuwangi') ?></p>
                             <div class="digital-stamp">
                                 <span>TERVERIFIKASI DIGITAL</span>
-                                <small>BAPPEDA KAB. BANYUWANGI</small>
+                                <small>BAPPEDA <?= strtoupper(htmlspecialchars($nama_wilayah ?? 'KAB. BANYUWANGI')) ?></small>
                             </div>
                             <p class="sign-name"><strong>Dr. H. Suyanto Waspo Tondo W., M.Si.</strong></p>
                             <p class="sign-nip">NIP. 19680512 199303 1 005</p>

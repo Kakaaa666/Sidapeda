@@ -11,12 +11,13 @@ class Peta_ekonomi extends MY_Controller {
 
         // Ambil data geospasial resmi 38 Kab/Kota Jawa Timur dan integrasikan dengan data database
         $jatim_regions = $this->get_jatim_regions_data();
+        $nama_wilayah = $this->M_economy->get_nama_wilayah();
 
         $data = array(
             'active_page' => 'peta_ekonomi',
             'title' => 'Peta Ekonomi Daerah',
             'eyebrow' => 'GEOSPATIAL ECONOMIC INTELLIGENCE',
-            'subtitle' => 'Temukan pola, potensi, kesenjangan ekonomi, dan analisis spasial wilayah Jawa Timur serta kecamatan se-Kabupaten Banyuwangi.',
+            'subtitle' => 'Temukan pola, potensi, kesenjangan ekonomi, dan analisis spasial wilayah Jawa Timur serta kecamatan se-' . htmlspecialchars($nama_wilayah) . '.',
             'districts' => $districts,
             'all_active_districts' => $all_active_districts,
             'jatim_regions' => $jatim_regions,

@@ -14,12 +14,13 @@ class Analisis_ekonomi extends MY_Controller {
         $lq = $this->M_economy->calculate_lq($active_sectors);
         $shift_share = $this->M_economy->calculate_shift_share($active_sectors);
         $klassen = $this->M_economy->calculate_klassen($active_sectors, end($series['growth']));
+        $nama_wilayah = $this->M_economy->get_nama_wilayah();
 
         $data = array(
             'active_page' => 'analisis_ekonomi',
             'title' => 'Eksplorasi & Analisis Ekonomi',
             'eyebrow' => 'BUSINESS INTELLIGENCE WORKSPACE',
-            'subtitle' => 'Jalankan analisis sektoral, korelasi, dan kelola dataset lapangan usaha Kabupaten Banyuwangi.',
+            'subtitle' => 'Jalankan analisis sektoral, korelasi, dan kelola dataset lapangan usaha ' . htmlspecialchars($nama_wilayah) . '.',
             'years' => $years,
             'series' => $series,
             'sectors' => $sectors,

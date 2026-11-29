@@ -134,6 +134,6 @@ if (!function_exists('get_logo_pemda_filename')) {
 if (!function_exists('get_logo_pemda_url')) {
     function get_logo_pemda_url($query) {
         $file = get_logo_pemda_filename($query);
-        return base_url('assets/img/Logo Pemda/' . rawurlencode($file));
+        return base_url('assets/img/Logo%20Pemda/' . rawurlencode($file));
     }
 }

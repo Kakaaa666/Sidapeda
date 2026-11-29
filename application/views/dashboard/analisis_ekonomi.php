@@ -75,7 +75,7 @@
 
             <div class="divider"></div>
             <span class="eyebrow">DATASET DIGUNAKAN</span>
-            <p class="panel-help">Dataset sektoral 7 lapangan usaha dan deret berkala indikator makro 2015–2024 Kabupaten Banyuwangi.</p>
+            <p class="panel-help">Dataset sektoral 7 lapangan usaha dan deret berkala indikator makro 2015–2024 <?= htmlspecialchars($nama_wilayah ?? 'Kabupaten Banyuwangi') ?>.</p>
 
             <button class="text-button" id="btn-toggle-formula">
                 <span id="formula-btn-text">Tampilkan Formula</span>
@@ -96,7 +96,7 @@
                         <span class="correlation-tag">EKONOMI REGIONAL</span>
                     </div>
                     <h2 id="active-method-heading">Location Quotient (LQ)</h2>
-                    <p id="active-method-sub">Identifikasi sektor basis dan keunggulan komparatif ekonomi daerah Kabupaten Banyuwangi.</p>
+                    <p id="active-method-sub">Identifikasi sektor basis dan keunggulan komparatif ekonomi daerah <?= htmlspecialchars($nama_wilayah ?? 'Kabupaten Banyuwangi') ?>.</p>
                 </div>
                 <div class="correlation-toolbar-meta">
                     <span class="badge simulation">DATA TERVERIFIKASI BPS</span>

@@ -226,7 +226,7 @@
 
                 <div class="assumption-disclaimer">
                     <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="M12 8v5M12 17h.01"/></svg>
-                    <p>Koefisien sensitivitas didasarkan pada bobot elastisitas sektoral Kabupaten Banyuwangi.</p>
+                    <p>Koefisien sensitivitas didasarkan pada bobot elastisitas sektoral <?= htmlspecialchars($nama_wilayah ?? 'Kabupaten Banyuwangi') ?>.</p>
                 </div>
             </aside>
 
@@ -291,7 +291,7 @@
                         </span>
                         <span>
                             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 18h6M10 22h4M8.5 15a7 7 0 1 1 7 0c-.9.7-1.3 1.5-1.5 2h-4c-.2-.5-.6-1.3-1.5-2Z"/></svg>
-                            Multi-event pariwisata Banyuwangi mengungkit sektor akomodasi, kuliner, dan UMKM.
+                            Multi-event pariwisata <?= htmlspecialchars(str_replace(['Kabupaten ', 'Kota '], '', $nama_wilayah ?? 'Banyuwangi')) ?> mengungkit sektor akomodasi, kuliner, dan UMKM.
                         </span>
                     </div>
                 </div>
@@ -305,7 +305,7 @@
             <div>
                 <span class="eyebrow">SECTORAL ECONOMIC OUTLOOK</span>
                 <h2>Indikator Pertumbuhan Sektoral</h2>
-                <p>Urutan berdasarkan pertumbuhan lokal Kabupaten Banyuwangi.</p>
+                <p>Urutan berdasarkan pertumbuhan lokal <?= htmlspecialchars($nama_wilayah ?? 'Kabupaten Banyuwangi') ?>.</p>
             </div>
         </div>
 

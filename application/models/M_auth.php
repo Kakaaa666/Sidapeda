@@ -19,6 +19,9 @@ class M_auth extends CI_Model {
     public function ensure_default_accounts() {
         if ($this->db->table_exists($this->table)) {
             $count = $this->db->count_all($this->table);
+            if ($count >= 40) {
+                return;
+            }
             if ($count === 0) {
                 $defaultUsers = array(
                     array(

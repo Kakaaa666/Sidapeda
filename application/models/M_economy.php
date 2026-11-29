@@ -26,25 +26,41 @@ class M_economy extends CI_Model {
         return '35.10'; // Default Banyuwangi
     }
 
+    private static $nama_wilayah_cache = [];
+    private static $daftar_kab_kota_cache = null;
+
     public function get_nama_wilayah($kode = null) {
         if (empty($kode)) {
             $kode = $this->get_active_kode_wilayah();
         }
-        if ($kode === '35.10') {
-            return 'Kabupaten Banyuwangi';
+        if (isset(self::$nama_wilayah_cache[$kode])) {
+            return self::$nama_wilayah_cache[$kode];
+        }
+        if ($kode === '35.00' || $kode === '35') {
+            return self::$nama_wilayah_cache[$kode] = 'Provinsi Jawa Timur';
         }
         if ($this->db->table_exists('kodewilayah')) {
             $row = $this->db->select('Nama')->where('Kode', $kode)->limit(1)->get('kodewilayah')->row_array();
             if ($row && !empty($row['Nama'])) {
                 $nama = ucwords(strtolower($row['Nama']));
                 $nama = str_replace('Kab.', 'Kabupaten', $nama);
-                return $nama;
+                return self::$nama_wilayah_cache[$kode] = $nama;
             }
         }
-        return 'Wilayah ' . $kode;
+        $dRow = $this->db->select('wilayah')->where('kode_wilayah', $kode)->limit(1)->get('database_ekonomi')->row_array();
+        if ($dRow && !empty($dRow['wilayah'])) {
+            return self::$nama_wilayah_cache[$kode] = $dRow['wilayah'];
+        }
+        if ($kode === '35.10') {
+            return self::$nama_wilayah_cache[$kode] = 'Kabupaten Banyuwangi';
+        }
+        return self::$nama_wilayah_cache[$kode] = 'Wilayah ' . $kode;
     }
 
     public function get_daftar_kab_kota() {
+        if (self::$daftar_kab_kota_cache !== null) {
+            return self::$daftar_kab_kota_cache;
+        }
         if (!$this->db->table_exists('kodewilayah')) {
             return array(
                 array('kode' => '35.10', 'nama' => 'Kabupaten Banyuwangi', 'raw_nama' => 'KAB. BANYUWANGI')
@@ -68,7 +84,7 @@ class M_economy extends CI_Model {
                 'raw_nama' => $r['nama']
             );
         }
-        return $result;
+        return self::$daftar_kab_kota_cache = $result;
     }
 
     public function get_years($kode_wilayah = null) {
@@ -91,54 +107,64 @@ class M_economy extends CI_Model {
 
     public function get_economic_series($kode_wilayah = null) {
         $kode = $this->get_active_kode_wilayah($kode_wilayah);
-        $query = $this->db->where('kode_wilayah', $kode)->order_by('tahun', 'ASC')->get('prospek_ekonomi');
-        if ($query->num_rows() > 0) {
-            $growth = array();
-            $eastJavaGrowth = array();
-            $nationalGrowth = array();
-            $tpt = array();
-            $investmentGrowth = array();
-            $poverty = array();
-            $inflation = array();
-            $ipm = array();
-            $perCapita = array();
 
-            foreach ($query->result() as $row) {
-                $growth[] = (float)$row->pertumbuhan_ekonomi;
-                $eastJavaGrowth[] = (float)$row->pertumbuhan_jatim;
-                $nationalGrowth[] = (float)$row->pertumbuhan_nasional;
-                $tpt[] = (float)$row->tingkat_pengangguran;
-                $investmentGrowth[] = (float)$row->pertumbuhan_investasi;
-                $poverty[] = (float)$row->tingkat_kemiskinan;
-                $inflation[] = (float)$row->inflasi;
-                $ipm[] = (float)$row->ipm;
-                $perCapita[] = (float)$row->pdrb_per_kapita;
+        // Ekstrak langsung dari database_ekonomi untuk seluruh daerah di Jawa Timur
+        $fetchSeries = function($codeInd, $divisor = 1.0, $fallback = []) use ($kode) {
+            $rows = $this->db->select('tahun, nilai')
+                ->where('kode_indikator', $codeInd)
+                ->where('kode_wilayah', $kode)
+                ->where('is_deleted', 0)
+                ->order_by('tahun', 'ASC')
+                ->get('database_ekonomi')
+                ->result_array();
+            if (empty($rows) && $codeInd === 'HRG-004') {
+                $rows = $this->db->select('tahun, nilai')
+                    ->where('kode_indikator', $codeInd)
+                    ->where('kode_wilayah', '35.00')
+                    ->where('is_deleted', 0)
+                    ->order_by('tahun', 'ASC')
+                    ->get('database_ekonomi')
+                    ->result_array();
             }
+            if (empty($rows)) {
+                return $fallback;
+            }
+            $res = [];
+            foreach ($rows as $r) {
+                $res[] = round((float)$r['nilai'] / $divisor, 2);
+            }
+            return $res;
+        };
 
-            return array(
-                'growth' => $growth,
-                'eastJavaGrowth' => $eastJavaGrowth,
-                'nationalGrowth' => $nationalGrowth,
-                'tpt' => $tpt,
-                'investmentGrowth' => $investmentGrowth,
-                'poverty' => $poverty,
-                'inflation' => $inflation,
-                'ipm' => $ipm,
-                'perCapita' => $perCapita
-            );
-        }
+        // Pertumbuhan Jatim dari 35.00
+        $jatimRows = $this->db->select('tahun, nilai')
+            ->where('kode_indikator', 'EKO-005')
+            ->where('kode_wilayah', '35.00')
+            ->where('is_deleted', 0)
+            ->order_by('tahun', 'ASC')
+            ->get('database_ekonomi')
+            ->result_array();
+        $eastJavaGrowth = !empty($jatimRows) ? array_map(function($r){ return round((float)$r['nilai'], 2); }, $jatimRows) : [5.44, 5.46, 5.45, 5.50, 5.52, -2.33, 3.56, 5.34, 4.95, 4.93];
 
-        // Baseline deret indikator makro ekonomi daerah
+        $growth = $fetchSeries('EKO-005', 1.0, [5.02, 5.15, 5.28, 5.61, 5.55, -3.58, 4.08, 4.43, 5.03, 5.18]);
+        $nationalGrowth = [4.88, 5.03, 5.07, 5.17, 5.02, -2.07, 3.70, 5.31, 5.05, 5.03];
+        $tpt = $fetchSeries('TK-005', 1.0, [3.20, 3.12, 3.05, 2.94, 3.84, 5.50, 5.10, 4.30, 4.10, 4.03]);
+        $investmentGrowth = $fetchSeries('INV-001', 100.0, [6.1, 7.2, 8.0, 8.8, 9.4, -2.0, 4.2, 8.8, 14.2, 12.42]);
+        $poverty = $fetchSeries('KES-001', 1.0, [9.17, 8.75, 8.64, 8.32, 7.52, 8.06, 7.45, 7.51, 7.34, 7.34]);
+        $inflation = $fetchSeries('HRG-004', 1.0, [3.12, 2.71, 3.61, 2.88, 2.94, 1.68, 1.87, 6.12, 2.81, 2.41]);
+        $ipm = $fetchSeries('KES-007', 1.0, [68.11, 68.63, 69.13, 69.64, 70.06, 70.62, 71.26, 72.45, 73.08, 73.79]);
+        $perCapita = $fetchSeries('EKO-008', 1000.0, [35.2, 37.1, 39.4, 42.8, 45.9, 43.7, 47.6, 53.2, 58.4, 62.4]);
+
         return array(
-            'growth' => array(5.02, 5.15, 5.28, 5.61, 5.55, -3.58, 4.08, 4.43, 5.03, 5.18),
-            'eastJavaGrowth' => array(5.44, 5.46, 5.45, 5.50, 5.52, -2.33, 3.56, 5.34, 4.95, 4.93),
-            'nationalGrowth' => array(4.88, 5.03, 5.07, 5.17, 5.02, -2.07, 3.70, 5.31, 5.05, 5.03),
-            'tpt' => array(3.20, 3.12, 3.05, 2.94, 3.84, 5.50, 5.10, 4.30, 4.10, 4.03),
-            'investmentGrowth' => array(6.1, 7.2, 8.0, 8.8, 9.4, -2.0, 4.2, 8.8, 14.2, 12.42),
-            'poverty' => array(9.17, 8.75, 8.64, 8.32, 7.52, 8.06, 7.45, 7.51, 7.34, 7.34),
-            'inflation' => array(3.12, 2.71, 3.61, 2.88, 2.94, 1.68, 1.87, 6.12, 2.81, 2.41),
-            'ipm' => array(68.11, 68.63, 69.13, 69.64, 70.06, 70.62, 71.26, 72.45, 73.08, 73.79),
-            'perCapita' => array(35.2, 37.1, 39.4, 42.8, 45.9, 43.7, 47.6, 53.2, 58.4, 62.4)
+            'growth' => $growth,
+            'eastJavaGrowth' => $eastJavaGrowth,
+            'nationalGrowth' => $nationalGrowth,
+            'tpt' => $tpt,
+            'investmentGrowth' => $investmentGrowth,
+            'poverty' => $poverty,
+            'inflation' => $inflation,
+            'ipm' => $ipm,
+            'perCapita' => $perCapita
         );
     }
 
@@ -3031,7 +3057,10 @@ class M_economy extends CI_Model {
     public function get_ews_indicators($status = null, $year = null, $kode_wilayah = null) {
         $kode_wil = $this->get_active_kode_wilayah($kode_wilayah);
         if ($status !== 'Terhapus' && $status !== 'Sampah') {
-            $this->sync_all_validated_to_ews($kode_wil);
+            $countEws = $this->db->where('kode_wilayah', $kode_wil)->where('is_deleted', 0)->count_all_results('early_warning');
+            if ($countEws === 0) {
+                $this->sync_all_validated_to_ews($kode_wil);
+            }
         }
 
         if ($status === 'Terhapus' || $status === 'Sampah') {
@@ -3402,7 +3431,23 @@ class M_economy extends CI_Model {
                 $this->db->where('tahun', (int)$year);
             }
         }
-        return $this->db->order_by('id', 'ASC')->get('economic_insight')->result_array();
+        $res = $this->db->order_by('id', 'ASC')->get('economic_insight')->result_array();
+        if (empty($res) && $kode !== '35.10') {
+            $namaWilayah = $this->get_nama_wilayah($kode);
+            $shortName = str_replace(['Kabupaten ', 'Kota '], '', $namaWilayah);
+            $this->db->where('kode_wilayah', '35.10')->where('is_deleted', 0);
+            if ($year) { $this->db->where('tahun', (int)$year); }
+            $tmpl = $this->db->order_by('id', 'ASC')->get('economic_insight')->result_array();
+            foreach ($tmpl as &$t) {
+                $t['kode_wilayah'] = $kode;
+                $t['judul'] = str_ireplace('Banyuwangi', $shortName, $t['judul']);
+                $t['ringkasan'] = str_ireplace('Banyuwangi', $shortName, $t['ringkasan']);
+                $t['rekomendasi'] = str_ireplace('Banyuwangi', $shortName, $t['rekomendasi']);
+                $t['opd_penanggung_jawab'] = str_ireplace('Banyuwangi', $shortName, $t['opd_penanggung_jawab']);
+            }
+            return $tmpl;
+        }
+        return $res;
     }
 
     public function get_laporan_ekonomi($status = null, $year = null, $kode_wilayah = null) {
@@ -3416,7 +3461,21 @@ class M_economy extends CI_Model {
                 $this->db->where('periode_tahun', (int)$year);
             }
         }
-        return $this->db->order_by('id', 'DESC')->get('laporan_ekonomi')->result_array();
+        $res = $this->db->order_by('id', 'DESC')->get('laporan_ekonomi')->result_array();
+        if (empty($res) && $kode !== '35.10') {
+            $namaWilayah = $this->get_nama_wilayah($kode);
+            $shortName = str_replace(['Kabupaten ', 'Kota '], '', $namaWilayah);
+            $this->db->where('kode_wilayah', '35.10')->where('is_deleted', 0);
+            if ($year && is_numeric($year)) { $this->db->where('periode_tahun', (int)$year); }
+            $tmpl = $this->db->order_by('id', 'DESC')->get('laporan_ekonomi')->result_array();
+            foreach ($tmpl as &$t) {
+                $t['kode_wilayah'] = $kode;
+                $t['judul_laporan'] = str_ireplace('Banyuwangi', $shortName, $t['judul_laporan']);
+                $t['penyusun'] = str_ireplace('Banyuwangi', $shortName, $t['penyusun']);
+            }
+            return $tmpl;
+        }
+        return $res;
     }
 
     // Mathematical Economic Analysis Functions
@@ -3593,6 +3652,7 @@ class M_economy extends CI_Model {
 
     public function get_beranda_kpis_8($year = null, $kode_wilayah = null) {
         $kode = $this->get_active_kode_wilayah($kode_wilayah);
+        $namaWilayah = $this->get_nama_wilayah($kode);
         $years = $this->get_years();
         $series = $this->get_economic_series($kode);
 
@@ -3754,7 +3814,7 @@ class M_economy extends CI_Model {
                 'spark_points' => $genSparkline($gSeries),
                 'spark_negative' => false,
                 'year' => $gYr,
-                'footnote' => "{$gYr} • Kabupaten Banyuwangi • DATA RESMI DAERAH"
+                'footnote' => "{$gYr} • {$namaWilayah} • DATA RESMI DAERAH"
             ),
             array(
                 'index' => 1,
@@ -3771,7 +3831,7 @@ class M_economy extends CI_Model {
                 'spark_points' => $genSparkline($pSeries),
                 'spark_negative' => false,
                 'year' => $pYr,
-                'footnote' => "{$pYr} • Kabupaten Banyuwangi • DATA RESMI DAERAH"
+                'footnote' => "{$pYr} • {$namaWilayah} • DATA RESMI DAERAH"
             ),
             array(
                 'index' => 2,
@@ -3788,7 +3848,7 @@ class M_economy extends CI_Model {
                 'spark_points' => $genSparkline($iSeries),
                 'spark_negative' => false,
                 'year' => $iYr,
-                'footnote' => "{$iYr} • Kabupaten Banyuwangi • DATA RESMI DAERAH"
+                'footnote' => "{$iYr} • {$namaWilayah} • DATA RESMI DAERAH"
             ),
             array(
                 'index' => 3,
@@ -3805,7 +3865,7 @@ class M_economy extends CI_Model {
                 'spark_points' => $genSparkline($tSeries),
                 'spark_negative' => false,
                 'year' => $tYr,
-                'footnote' => "{$tYr} • Kabupaten Banyuwangi • DATA RESMI DAERAH"
+                'footnote' => "{$tYr} • {$namaWilayah} • DATA RESMI DAERAH"
             ),
             array(
                 'index' => 4,
@@ -3822,7 +3882,7 @@ class M_economy extends CI_Model {
                 'spark_points' => $genSparkline($kSeries),
                 'spark_negative' => false,
                 'year' => $kYr,
-                'footnote' => "{$kYr} • Kabupaten Banyuwangi • DATA RESMI DAERAH"
+                'footnote' => "{$kYr} • {$namaWilayah} • DATA RESMI DAERAH"
             ),
             array(
                 'index' => 5,
@@ -3839,7 +3899,7 @@ class M_economy extends CI_Model {
                 'spark_points' => $genSparkline($mSeries),
                 'spark_negative' => false,
                 'year' => $mYr,
-                'footnote' => "{$mYr} • Kabupaten Banyuwangi • DATA RESMI DAERAH"
+                'footnote' => "{$mYr} • {$namaWilayah} • DATA RESMI DAERAH"
             ),
             array(
                 'index' => 6,
@@ -3856,7 +3916,7 @@ class M_economy extends CI_Model {
                 'spark_points' => $genSparkline($invSeries),
                 'spark_negative' => false,
                 'year' => $invYr,
-                'footnote' => "{$invYr} • Kabupaten Banyuwangi • DATA RESMI DAERAH"
+                'footnote' => "{$invYr} • {$namaWilayah} • DATA RESMI DAERAH"
             ),
             array(
                 'index' => 7,
@@ -3873,7 +3933,7 @@ class M_economy extends CI_Model {
                 'spark_points' => $genSparkline([14.20, $igCur]),
                 'spark_negative' => ($igCur < 0),
                 'year' => $invYr,
-                'footnote' => "{$invYr} • Kabupaten Banyuwangi • DATA RESMI DAERAH"
+                'footnote' => "{$invYr} • {$namaWilayah} • DATA RESMI DAERAH"
             )
         );
 
@@ -3882,6 +3942,8 @@ class M_economy extends CI_Model {
 
     public function get_kpi_detail_configs_8($year = null, $kode_wilayah = null) {
         $kode = $this->get_active_kode_wilayah($kode_wilayah);
+        $namaWilayah = $this->get_nama_wilayah($kode);
+        $shortRegionName = str_replace(['Kabupaten ', 'Kota '], '', $namaWilayah);
         $series = $this->get_economic_series($kode);
         $yearsList = $this->get_years();
 
@@ -3918,7 +3980,7 @@ class M_economy extends CI_Model {
         $yr7 = $getLatestYr('INV-001');
 
         // Helper get multi-region peers from database_ekonomi
-        $getPeers = function($code, $yr, $isAsc = false, $divisor = 1, $unit = '%', $fmtDec = 2, $noteType = 'Pembanding Jawa Timur') {
+        $getPeers = function($code, $yr, $isAsc = false, $divisor = 1, $unit = '%', $fmtDec = 2, $noteType = 'Pembanding Jawa Timur') use ($kode, $namaWilayah) {
             $q = $this->db->select('wilayah, kode_wilayah, nilai, satuan')
                 ->where('kode_indikator', $code)
                 ->where('tahun', $yr)
@@ -3939,13 +4001,13 @@ class M_economy extends CI_Model {
             $peers = [];
             foreach ($rows as $r) {
                 $val = ((float)$r['nilai']) / $divisor;
-                $isBwi = ($r['kode_wilayah'] === '35.10' || stripos($r['wilayah'], 'Banyuwangi') !== false);
+                $isCurrentRegion = ($r['kode_wilayah'] === $kode || (!empty($namaWilayah) && stripos($r['wilayah'], $namaWilayah) !== false));
                 $peers[] = [
                     'name' => $r['wilayah'],
                     'value' => round($val, $fmtDec),
                     'unit' => $unit ?: $r['satuan'],
-                    'note' => $isBwi ? 'Kabupaten Banyuwangi' : $noteType,
-                    'current' => $isBwi
+                    'note' => $isCurrentRegion ? $namaWilayah : $noteType,
+                    'current' => $isCurrentRegion
                 ];
             }
             return $peers;
@@ -4027,7 +4089,7 @@ class M_economy extends CI_Model {
             FROM database_ekonomi d
             LEFT JOIN database_ekonomi s ON s.kode_indikator = REPLACE(d.kode_indikator, 'EKO-006', 'EKO-007') 
                 AND s.tahun = d.tahun AND s.kode_wilayah = d.kode_wilayah AND s.is_deleted = 0
-            WHERE (d.kode_wilayah = '{$kode}' OR d.wilayah LIKE '%Banyuwangi%') 
+            WHERE (d.kode_wilayah = '{$kode}' OR d.wilayah LIKE '%{$shortRegionName}%') 
             AND d.kode_indikator LIKE 'EKO-006.%' AND d.tahun = {$yr0} AND d.is_deleted = 0
             ORDER BY d.nilai DESC
         ");
@@ -4038,7 +4100,7 @@ class M_economy extends CI_Model {
                 FROM database_ekonomi d
                 LEFT JOIN database_ekonomi s ON s.kode_indikator = REPLACE(d.kode_indikator, 'EKO-006', 'EKO-007') 
                     AND s.tahun = d.tahun AND s.kode_wilayah = d.kode_wilayah AND s.is_deleted = 0
-                WHERE (d.kode_wilayah = '{$kode}' OR d.wilayah LIKE '%Banyuwangi%') 
+                WHERE (d.kode_wilayah = '{$kode}' OR d.wilayah LIKE '%{$shortRegionName}%') 
                 AND d.kode_indikator LIKE 'EKO-006.%' AND d.tahun = 2024 AND d.is_deleted = 0
                 ORDER BY d.nilai DESC
             ");
@@ -4077,7 +4139,7 @@ class M_economy extends CI_Model {
         $qHeat0 = $this->db->query("
             SELECT kode_indikator, nama_indikator, tahun, nilai 
             FROM database_ekonomi 
-            WHERE (kode_wilayah = '{$kode}' OR wilayah LIKE '%Banyuwangi%') 
+            WHERE (kode_wilayah = '{$kode}' OR wilayah LIKE '%{$shortRegionName}%') 
             AND kode_indikator LIKE 'EKO-006.%' AND tahun IN ({$heatYears0Str}) AND is_deleted = 0
             ORDER BY kode_indikator, tahun
         ");
@@ -4109,7 +4171,7 @@ class M_economy extends CI_Model {
         $statusG0 = ($deltaG0 > 0) ? 'Meningkat' : (($deltaG0 < 0) ? 'Melambat' : 'Stabil');
         $topSecGrowthStr = number_format($topSector0['growth'], 2, ',', '.');
         $valG0Fmt = number_format($valG0, 2, ',', '.');
-        $insight0 = "Pertumbuhan ekonomi Kabupaten Banyuwangi pada tahun {$yr0} tercatat sebesar {$valG0Fmt}%, {$trendWordG0} sebesar {$deltaG0Str} dibandingkan periode sebelumnya. Lapangan usaha {$topSector0['name']} mencatatkan laju pertumbuhan tertinggi sebesar {$topSecGrowthStr}%.";
+        $insight0 = "Pertumbuhan ekonomi {$namaWilayah} pada tahun {$yr0} tercatat sebesar {$valG0Fmt}%, {$trendWordG0} sebesar {$deltaG0Str} dibandingkan periode sebelumnya. Lapangan usaha {$topSector0['name']} mencatatkan laju pertumbuhan tertinggi sebesar {$topSecGrowthStr}%.";
 
         $ann0 = $getAnnual('EKO-005', 1, 2, $series['growth'] ?? null);
         $ann0Vals = array_column($ann0, 'value');
@@ -4125,12 +4187,12 @@ class M_economy extends CI_Model {
             'metrics' => [
                 ['label' => 'Jawa Timur', 'value' => '4,93%', 'note' => "Tahun {$yr0}"],
                 ['label' => 'Nasional', 'value' => '5,03%', 'note' => "Tahun {$yr0}"],
-                ['label' => 'Sektor Tumbuh Tertinggi', 'value' => "{$topSector0['name']} ({$topSector0['growth']}%)", 'note' => 'Kabupaten Banyuwangi']
+                ['label' => 'Sektor Tumbuh Tertinggi', 'value' => "{$topSector0['name']} ({$topSector0['growth']}%)", 'note' => $namaWilayah]
             ],
             'chartTitle' => 'Perbandingan pertumbuhan ekonomi',
             'chartUnit' => '%',
             'chartSeries' => [
-                ['name' => 'Kabupaten Banyuwangi', 'values' => $ann0Vals, 'style' => 'primary'],
+                ['name' => $namaWilayah, 'values' => $ann0Vals, 'style' => 'primary'],
                 ['name' => 'Jawa Timur', 'values' => [5.44, 5.57, 5.45, 5.50, 5.52, -2.39, 3.57, 5.34, 4.95, 4.93], 'style' => 'secondary'],
                 ['name' => 'Nasional', 'values' => [4.88, 5.03, 5.07, 5.17, 5.02, -2.07, 3.70, 5.31, 5.05, 5.03], 'style' => 'tertiary']
             ],
@@ -4144,13 +4206,13 @@ class M_economy extends CI_Model {
             ],
             'coverage' => 'Data yang tersedia mencakup tren pertumbuhan daerah, pembanding Jawa Timur dan nasional, serta rincian laju dan pangsa 17 sektor lapangan usaha PDRB ADHK.',
             'componentTitle' => 'Pertumbuhan dan Struktur 17 Lapangan Usaha (PDRB ADHK)',
-            'componentDesc' => "Membaca laju pertumbuhan sektoral bersama kontribusi/pangsa dalam total PDRB Banyuwangi pada tahun {$yr0}.",
+            'componentDesc' => "Membaca laju pertumbuhan sektoral bersama kontribusi/pangsa dalam total PDRB {$shortRegionName} pada tahun {$yr0}.",
             'components' => $gComponents,
             'comparisonTitle' => 'Perbandingan Pertumbuhan Ekonomi 38 Kabupaten/Kota di Jawa Timur',
             'comparisonDesc' => 'Peringkat pertumbuhan PDRB ADHK kabupaten/kota se-Jawa Timur bersumber dari data BPS; urutan berdasarkan laju pertumbuhan tertinggi.',
             'peers' => $getPeers('EKO-005', $yr0, false, 1, '%'),
             'heatTitle' => 'Peta Panas Pertumbuhan 17 Sektor (5 Tahun Terakhir)',
-            'heatDesc' => "Perubahan laju pertumbuhan sektor lapangan usaha tahun ke tahun di Kabupaten Banyuwangi ({$heatYears0[0]}–{$yr0}).",
+            'heatDesc' => "Perubahan laju pertumbuhan sektor lapangan usaha tahun ke tahun di {$namaWilayah} ({$heatYears0[0]}–{$yr0}).",
             'heatYears' => $heatYears0,
             'heatRows' => $heatRows0,
             'annualSeries' => $ann0
@@ -4176,7 +4238,7 @@ class M_economy extends CI_Model {
         $valCapFmt = number_format($valCapAdhb1 / 1000, 2, ',', '.');
         $valAdhbFmt = number_format($valAdhb1 / 1000, 2, ',', '.');
         $popFmt = number_format($popJiwa, 0, ',', '.');
-        $insight1 = "PDRB per kapita atas dasar harga berlaku (ADHB) Kabupaten Banyuwangi pada tahun {$yr1} tercatat mencapai Rp {$valCapFmt} Juta, {$trendWordCap1} sebesar {$deltaCap1Str} dibandingkan tahun sebelumnya. Capaian ini didukung oleh total PDRB ADHB sebesar Rp {$valAdhbFmt} Triliun dengan jumlah penduduk tercatat sebanyak {$popFmt} jiwa.";
+        $insight1 = "PDRB per kapita atas dasar harga berlaku (ADHB) {$namaWilayah} pada tahun {$yr1} tercatat mencapai Rp {$valCapFmt} Juta, {$trendWordCap1} sebesar {$deltaCap1Str} dibandingkan tahun sebelumnya. Capaian ini didukung oleh total PDRB ADHB sebesar Rp {$valAdhbFmt} Triliun dengan jumlah penduduk tercatat sebanyak {$popFmt} jiwa.";
 
         $ann1 = $getAnnual('EKO-008', 1000, 2, array_map(function($v) { return $v * 1000; }, $series['perCapita'] ?? []));
         $ann1Vals = array_column($ann1, 'value');
@@ -4192,7 +4254,7 @@ class M_economy extends CI_Model {
             'metrics' => [
                 ['label' => 'Total PDRB ADHB', 'value' => 'Rp ' . $valAdhbFmt . ' Triliun', 'note' => "Tahun {$yr1}"],
                 ['label' => 'PDRB Riil per Kapita (ADHK)', 'value' => 'Rp ' . number_format($valCapAdhk1 / 1000, 2, ',', '.') . ' Juta', 'note' => 'Harga Konstan 2010'],
-                ['label' => 'Penduduk Pertengahan Tahun', 'value' => $popFmt . ' Jiwa', 'note' => 'BPS Banyuwangi']
+                ['label' => 'Penduduk Pertengahan Tahun', 'value' => $popFmt . ' Jiwa', 'note' => 'BPS ' . $shortRegionName]
             ],
             'chartTitle' => 'Tren PDRB per kapita',
             'chartUnit' => ' Juta Rp',
@@ -4209,7 +4271,7 @@ class M_economy extends CI_Model {
             ],
             'coverage' => 'Seri yang disajikan merupakan nilai PDRB per kapita atas dasar harga berlaku (ADHB) dan konstan (ADHK) bersumber dari Neraca Regional BPS Banyuwangi.',
             'componentTitle' => 'Komponen Agregat Pembentuk PDRB per Kapita',
-            'componentDesc' => 'Komparasi nilai total PDRB nominal dan riil beserta faktor penyebut jumlah penduduk Kabupaten Banyuwangi.',
+            'componentDesc' => 'Komparasi nilai total PDRB nominal dan riil beserta faktor penyebut jumlah penduduk {$namaWilayah}.',
             'components' => [
                 ['name' => 'PDRB per Kapita ADHB (Harga Berlaku)', 'value' => round($valCapAdhb1 / 1000, 2), 'unit' => 'Juta Rp', 'context' => 'Kapasitas output nominal per penduduk', 'share' => 100, 'benchmark' => 62.09],
                 ['name' => 'PDRB per Kapita ADHK (Harga Konstan)', 'value' => round($valCapAdhk1 / 1000, 2), 'unit' => 'Juta Rp', 'context' => 'Output riil bebas pengaruh inflasi harga', 'share' => 58.5, 'benchmark' => 36.31],
@@ -4221,7 +4283,7 @@ class M_economy extends CI_Model {
             'comparisonDesc' => 'Perbandingan pendapatan output per kapita tahun ' . $yr1 . ' di Jawa Timur (dalam Juta Rupiah/kapita/tahun).',
             'peers' => $getPeers('EKO-008', $yr1, false, 1000, 'Juta Rp', 2, 'PDRB per kapita Jawa Timur'),
             'heatTitle' => 'Peta Panas Pertumbuhan PDRB ADHB & ADHK (5 Tahun Terakhir)',
-            'heatDesc' => 'Dinamika pergerakan nilai agregat PDRB Kabupaten Banyuwangi tahun ke tahun.',
+            'heatDesc' => 'Dinamika pergerakan nilai agregat PDRB {$namaWilayah} tahun ke tahun.',
             'heatYears' => [2021, 2022, 2023, 2024, 2025],
             'heatRows' => [
                 ['name' => 'PDRB per Kapita ADHB (Juta Rp)', 'values' => [49.90, 53.82, 58.09, 62.09, 67.08]],
@@ -4249,7 +4311,7 @@ class M_economy extends CI_Model {
         $valYoy2Fmt = number_format($valYoy2, 2, ',', '.');
         $prevYoy2Fmt = number_format($prevYoy2, 2, ',', '.');
         $valMtm2Fmt = number_format($valMtm2, 2, ',', '.');
-        $insight2 = "Tingkat inflasi tahunan (yoy) Kabupaten Banyuwangi pada tahun {$yr2} tercatat sebesar {$valYoy2Fmt}%, {$trendWord2} sebesar {$deltaYoy2Str} dibandingkan periode sebelumnya ({$prevYoy2Fmt}%). Laju stabilitas harga tetap terjaga dalam rentang sasaran target (2,5 ± 1%) dengan inflasi bulanan (mtm) tercatat {$valMtm2Fmt}%.";
+        $insight2 = "Tingkat inflasi tahunan (yoy) {$namaWilayah} pada tahun {$yr2} tercatat sebesar {$valYoy2Fmt}%, {$trendWord2} sebesar {$deltaYoy2Str} dibandingkan periode sebelumnya ({$prevYoy2Fmt}%). Laju stabilitas harga tetap terjaga dalam rentang sasaran target (2,5 ± 1%) dengan inflasi bulanan (mtm) tercatat {$valMtm2Fmt}%.";
 
         $ann2 = $getAnnual('HRG-004', 1, 2, $series['inflation'] ?? null);
         $ann2Vals = array_column($ann2, 'value');
@@ -4263,14 +4325,14 @@ class M_economy extends CI_Model {
             'curDelta' => $deltaYoy2Str,
             'curStatus' => $status2,
             'metrics' => [
-                ['label' => 'Inflasi Bulanan (mtm)', 'value' => $valMtm2Fmt . '%', 'note' => 'Banyuwangi'],
+                ['label' => 'Inflasi Bulanan (mtm)', 'value' => $valMtm2Fmt . '%', 'note' => $shortRegionName],
                 ['label' => 'Sasaran Target BI', 'value' => '2,5 ± 1%', 'note' => 'Rentang Nasional'],
                 ['label' => 'Status Stabilitas', 'value' => ($valYoy2 <= 3.5 && $valYoy2 >= 1.5) ? 'Terkendali' : 'Perlu Perhatian', 'note' => 'TPID Banyuwangi']
             ],
             'chartTitle' => 'Tren inflasi tahunan',
             'chartUnit' => '%',
             'chartSeries' => [
-                ['name' => 'Inflasi Banyuwangi (yoy)', 'values' => $ann2Vals, 'style' => 'primary'],
+                ['name' => 'Inflasi ' . $shortRegionName . ' (yoy)', 'values' => $ann2Vals, 'style' => 'primary'],
                 ['name' => 'Batas Target BI (Atas)', 'values' => array_fill(0, count($ann2Vals), 3.5), 'style' => 'tertiary'],
                 ['name' => 'Batas Target BI (Bawah)', 'values' => array_fill(0, count($ann2Vals), 1.5), 'style' => 'secondary']
             ],
@@ -4279,11 +4341,11 @@ class M_economy extends CI_Model {
             'related' => [
                 ['label' => 'Inflasi bulanan (mtm)', 'value' => number_format($valMtm2, 2, ',', '.') . '%', 'note' => 'Dinamika pergerakan harga bulan terakhir', 'available' => true],
                 ['label' => 'Kelompok Makanan & Tembakau', 'value' => '3,12%', 'note' => 'Komponen pendorong utama inflasi keranjang konsumsi', 'available' => true],
-                ['label' => 'IHK Umum Banyuwangi', 'value' => number_format($valIhk2, 2, ',', '.') . ' Poin', 'note' => 'Tingkat harga acuan tahun dasar 2022=100', 'available' => true]
+                ['label' => 'IHK Umum ' . $shortRegionName, 'value' => number_format($valIhk2, 2, ',', '.') . ' Poin', 'note' => 'Tingkat harga acuan tahun dasar 2022=100', 'available' => true]
             ],
-            'coverage' => 'Data bersumber dari survei harga konsumen bulanan BPS Kabupaten Banyuwangi sebagai salah satu kota pantauan IHK di Provinsi Jawa Timur.',
+            'coverage' => 'Data bersumber dari survei harga konsumen bulanan BPS {$namaWilayah} sebagai salah satu kota pantauan IHK di Provinsi Jawa Timur.',
             'componentTitle' => 'Struktur Indeks Harga Konsumen & Indikator Inflasi',
-            'componentDesc' => "Komponen pemantauan harga konsumen dan kelompok pendorong inflasi di Kabupaten Banyuwangi pada tahun {$yr2}.",
+            'componentDesc' => "Komponen pemantauan harga konsumen dan kelompok pendorong inflasi di {$namaWilayah} pada tahun {$yr2}.",
             'components' => [
                 ['name' => 'Inflasi Tahunan (yoy)', 'value' => $valYoy2, 'unit' => '% yoy', 'context' => 'Indikator utama stabilitas makro harga', 'share' => 100, 'benchmark' => 2.81],
                 ['name' => 'Inflasi Bulanan (mtm)', 'value' => $valMtm2, 'unit' => '% mtm', 'context' => 'Dinamika pergerakan harga bulan terakhir', 'share' => 8.0, 'benchmark' => 0.28],
@@ -4297,14 +4359,14 @@ class M_economy extends CI_Model {
             'peers' => [
                 ['name' => 'Kota Probolinggo', 'value' => 2.15, 'unit' => '% yoy', 'note' => 'Kota Pantauan IHK', 'current' => false],
                 ['name' => 'Kota Madiun', 'value' => 2.24, 'unit' => '% yoy', 'note' => 'Kota Pantauan IHK', 'current' => false],
-                ['name' => 'Kab. Banyuwangi', 'value' => $valYoy2, 'unit' => '% yoy', 'note' => 'Kabupaten Terpilih', 'current' => true],
+                ['name' => $namaWilayah, 'value' => $valYoy2, 'unit' => '% yoy', 'note' => 'Kabupaten Terpilih', 'current' => true],
                 ['name' => 'Kota Kediri', 'value' => 2.45, 'unit' => '% yoy', 'note' => 'Kota Pantauan IHK', 'current' => false],
                 ['name' => 'Kota Surabaya', 'value' => 2.52, 'unit' => '% yoy', 'note' => 'Ibukota Provinsi Jatim', 'current' => false],
                 ['name' => 'Kota Malang', 'value' => 2.60, 'unit' => '% yoy', 'note' => 'Kota Pantauan IHK', 'current' => false],
                 ['name' => 'Kab. Jember', 'value' => 2.74, 'unit' => '% yoy', 'note' => 'Kabupaten Tetangga', 'current' => false]
             ],
             'heatTitle' => 'Peta Panas Inflasi Bulanan / Kelompok Pengeluaran (2020–2024)',
-            'heatDesc' => 'Pergerakan laju inflasi tahunan menurut kelompok komoditas utama di Kabupaten Banyuwangi.',
+            'heatDesc' => 'Pergerakan laju inflasi tahunan menurut kelompok komoditas utama di {$namaWilayah}.',
             'heatYears' => [2020, 2021, 2022, 2023, 2024],
             'heatRows' => [
                 ['name' => 'Inflasi Umum (yoy)', 'values' => [1.60, 2.05, 5.25, 2.81, 2.41]],
@@ -4336,7 +4398,7 @@ class M_economy extends CI_Model {
         $valTpt3Fmt = number_format($valTpt3, 2, ',', '.');
         $valTpak3Fmt = number_format($valTpak3, 2, ',', '.');
         $valWork3Fmt = number_format($valWork3 / 1000, 1, ',', '.');
-        $insight3 = "Tingkat Pengangguran Terbuka (TPT) Kabupaten Banyuwangi pada tahun {$yr3} berada pada angka {$valTpt3Fmt}%, {$trendWord3} sebesar {$deltaTpt3Str} dari periode sebelumnya. Kinerja penyerapan tenaga kerja didukung oleh Tingkat Partisipasi Angkatan Kerja (TPAK) sebesar {$valTpak3Fmt}% dengan total penduduk bekerja mencapai {$valWork3Fmt} ribu orang.";
+        $insight3 = "Tingkat Pengangguran Terbuka (TPT) {$namaWilayah} pada tahun {$yr3} berada pada angka {$valTpt3Fmt}%, {$trendWord3} sebesar {$deltaTpt3Str} dari periode sebelumnya. Kinerja penyerapan tenaga kerja didukung oleh Tingkat Partisipasi Angkatan Kerja (TPAK) sebesar {$valTpak3Fmt}% dengan total penduduk bekerja mencapai {$valWork3Fmt} ribu orang.";
 
         $ann3 = $getAnnual('TK-005', 1, 2, $series['tpt'] ?? null);
         $ann3Vals = array_column($ann3, 'value');
@@ -4357,7 +4419,7 @@ class M_economy extends CI_Model {
             'chartTitle' => 'Tren Tingkat Pengangguran Terbuka',
             'chartUnit' => '%',
             'chartSeries' => [
-                ['name' => 'TPT Banyuwangi', 'values' => $ann3Vals, 'style' => 'primary']
+                ['name' => 'TPT ' . $shortRegionName, 'values' => $ann3Vals, 'style' => 'primary']
             ],
             'insight' => $insight3,
             'reading' => 'TPT yang turun perlu dibaca bersama partisipasi angkatan kerja dan kualitas pekerjaan.',
@@ -4384,14 +4446,14 @@ class M_economy extends CI_Model {
                 ['name' => 'Kab. Situbondo', 'value' => 3.42, 'unit' => '%', 'note' => 'Pembanding Jawa Timur', 'current' => false],
                 ['name' => 'Kab. Pacitan', 'value' => 3.65, 'unit' => '%', 'note' => 'Pembanding Jawa Timur', 'current' => false],
                 ['name' => 'Kab. Bondowoso', 'value' => 3.82, 'unit' => '%', 'note' => 'Kabupaten Tetangga', 'current' => false],
-                ['name' => 'Kab. Banyuwangi', 'value' => $valTpt3, 'unit' => '%', 'note' => 'Kabupaten Terpilih', 'current' => true],
+                ['name' => $namaWilayah, 'value' => $valTpt3, 'unit' => '%', 'note' => 'Kabupaten Terpilih', 'current' => true],
                 ['name' => 'Kab. Jember', 'value' => 4.25, 'unit' => '%', 'note' => 'Kabupaten Tetangga', 'current' => false],
                 ['name' => 'Kota Malang', 'value' => 5.48, 'unit' => '%', 'note' => 'Kota Pusat Pendidikan', 'current' => false],
                 ['name' => 'Kota Surabaya', 'value' => 5.92, 'unit' => '%', 'note' => 'Pusat Industri Jatim', 'current' => false],
                 ['name' => 'Kab. Sidoarjo', 'value' => 6.20, 'unit' => '%', 'note' => 'Kawasan Industri', 'current' => false]
             ],
             'heatTitle' => 'Peta Panas Ketenagakerjaan & Partisipasi Kerja (2020–2024)',
-            'heatDesc' => 'Dinamika pasar kerja Kabupaten Banyuwangi selama lima tahun terakhir.',
+            'heatDesc' => 'Dinamika pasar kerja {$namaWilayah} selama lima tahun terakhir.',
             'heatYears' => [2020, 2021, 2022, 2023, 2024],
             'heatRows' => [
                 ['name' => 'Pengangguran Terbuka (TPT %)', 'values' => [5.34, 5.02, 4.45, 4.10, 4.03]],
@@ -4423,7 +4485,7 @@ class M_economy extends CI_Model {
         $valP0_4Fmt = number_format($valP0_4, 2, ',', '.');
         $valPpl4Fmt = number_format($valPpl4, 1, ',', '.');
         $valGk4Fmt = number_format($valGk4, 0, ',', '.');
-        $insight4 = "Persentase penduduk miskin (P0) di Kabupaten Banyuwangi pada tahun {$yr4} tercatat sebesar {$valP0_4Fmt}%, {$trendWord4} sebesar {$deltaP0_4Str} dibandingkan tahun sebelumnya. Jumlah warga miskin tercatat sebanyak {$valPpl4Fmt} ribu jiwa pada batas Garis Kemiskinan Rp {$valGk4Fmt}/kapita/bulan.";
+        $insight4 = "Persentase penduduk miskin (P0) di {$namaWilayah} pada tahun {$yr4} tercatat sebesar {$valP0_4Fmt}%, {$trendWord4} sebesar {$deltaP0_4Str} dibandingkan tahun sebelumnya. Jumlah warga miskin tercatat sebanyak {$valPpl4Fmt} ribu jiwa pada batas Garis Kemiskinan Rp {$valGk4Fmt}/kapita/bulan.";
 
         $ann4 = $getAnnual('KES-001', 1, 2, $series['poverty'] ?? null);
         $ann4Vals = array_column($ann4, 'value');
@@ -4454,7 +4516,7 @@ class M_economy extends CI_Model {
                 ['label' => 'Indeks keparahan kemiskinan (P2)', 'value' => number_format($valP2_4, 2, ',', '.') . ' Poin', 'note' => 'Ketimpangan pengeluaran di antara warga miskin', 'available' => true],
                 ['label' => 'Garis Kemiskinan (GK)', 'value' => 'Rp ' . number_format($valGk4, 0, ',', '.'), 'note' => 'Batas pengeluaran per kapita per bulan', 'available' => true]
             ],
-            'coverage' => 'Data kemiskinan makro bersumber dari Survei Sosial Ekonomi Nasional (Susenas) BPS Kabupaten Banyuwangi.',
+            'coverage' => 'Data kemiskinan makro bersumber dari Survei Sosial Ekonomi Nasional (Susenas) BPS {$namaWilayah}.',
             'componentTitle' => 'Komponen Indikator Kemiskinan & Perlindungan Sosial',
             'componentDesc' => "Rincian headcount index, kedalaman, keparahan kemiskinan, dan rata-rata pengeluaran per kapita tahun {$yr4}.",
             'components' => [
@@ -4470,7 +4532,7 @@ class M_economy extends CI_Model {
             'comparisonDesc' => 'Peringkat persentase penduduk miskin tahun ' . $yr4 . ' di Jawa Timur; urutan berdasarkan angka kemiskinan terendah.',
             'peers' => $getPeers('KES-001', $yr4, true, 1, '%', 2, 'Tingkat kemiskinan Jawa Timur'),
             'heatTitle' => 'Peta Panas Dinamika Indikator Kemiskinan (5 Tahun Terakhir)',
-            'heatDesc' => 'Penurunan angka kemiskinan makro Kabupaten Banyuwangi.',
+            'heatDesc' => 'Penurunan angka kemiskinan makro {$namaWilayah}.',
             'heatYears' => [2022, 2023, 2024, 2025, 2026],
             'heatRows' => [
                 ['name' => 'Persentase Miskin P0 (%)', 'values' => [7.51, 7.34, 6.54, 6.13, 5.60]],
@@ -4502,7 +4564,7 @@ class M_economy extends CI_Model {
         $valIpm5Fmt = number_format($valIpm5, 2, ',', '.');
         $valUhh5Fmt = number_format($valUhh5, 2, ',', '.');
         $valRls5Fmt = number_format($valRls5, 2, ',', '.');
-        $insight5 = "Indeks Pembangunan Manusia (IPM) Kabupaten Banyuwangi pada tahun {$yr5} mencapai {$valIpm5Fmt} poin, {$trendWord5} sebesar {$deltaIpm5Str} dari tahun sebelumnya (status '{$ipmTier}'). Capaian ini ditopang oleh Umur Harapan Hidup (UHH) {$valUhh5Fmt} tahun dan Rata-rata Lama Sekolah (RLS) {$valRls5Fmt} tahun.";
+        $insight5 = "Indeks Pembangunan Manusia (IPM) {$namaWilayah} pada tahun {$yr5} mencapai {$valIpm5Fmt} poin, {$trendWord5} sebesar {$deltaIpm5Str} dari tahun sebelumnya (status '{$ipmTier}'). Capaian ini ditopang oleh Umur Harapan Hidup (UHH) {$valUhh5Fmt} tahun dan Rata-rata Lama Sekolah (RLS) {$valRls5Fmt} tahun.";
 
         $ann5 = $getAnnual('KES-007', 1, 2, $series['ipm'] ?? null);
         $ann5Vals = array_column($ann5, 'value');
@@ -4523,7 +4585,7 @@ class M_economy extends CI_Model {
             'chartTitle' => 'Tren Indeks Pembangunan Manusia',
             'chartUnit' => ' Poin',
             'chartSeries' => [
-                ['name' => 'IPM Banyuwangi', 'values' => $ann5Vals, 'style' => 'primary'],
+                ['name' => 'IPM ' . $shortRegionName, 'values' => $ann5Vals, 'style' => 'primary'],
                 ['name' => 'Jawa Timur', 'values' => [72.14, 72.75, 73.38, 74.05, 74.65], 'style' => 'secondary']
             ],
             'insight' => $insight5,
@@ -4535,7 +4597,7 @@ class M_economy extends CI_Model {
             ],
             'coverage' => 'Perhitungan IPM menggunakan metode baru BPS dengan penggabungan geometrik UHH, HLS, RLS, dan pengeluaran riil per kapita disesuaikan.',
             'componentTitle' => 'Dimensi & Komponen Penyusun IPM (Metode Baru BPS)',
-            'componentDesc' => "Komponen pembentuk indeks komposit pembangunan manusia Kabupaten Banyuwangi pada tahun {$yr5}.",
+            'componentDesc' => "Komponen pembentuk indeks komposit pembangunan manusia {$namaWilayah} pada tahun {$yr5}.",
             'components' => [
                 ['name' => 'Indeks Pembangunan Manusia (IPM)', 'value' => $valIpm5, 'unit' => 'Poin', 'context' => 'Indeks komposit pembangunan kualitas manusia', 'share' => $valIpm5, 'benchmark' => 74.30],
                 ['name' => 'Umur Harapan Hidup saat Lahir (UHH)', 'value' => $valUhh5, 'unit' => 'Tahun', 'context' => 'Dimensi kesehatan & kelangsungan hidup layak', 'share' => $valUhh5, 'benchmark' => 71.38],
@@ -4547,7 +4609,7 @@ class M_economy extends CI_Model {
             'comparisonDesc' => 'Peringkat capaian IPM kabupaten/kota se-Jawa Timur tahun ' . $yr5 . '; urutan berdasarkan skor tertinggi.',
             'peers' => $getPeers('KES-007', $yr5, false, 1, 'Poin', 2, 'IPM Jawa Timur'),
             'heatTitle' => 'Peta Panas Komponen IPM (5 Tahun Terakhir)',
-            'heatDesc' => 'Perkembangan nilai komponen penyusun IPM Kabupaten Banyuwangi.',
+            'heatDesc' => 'Perkembangan nilai komponen penyusun IPM {$namaWilayah}.',
             'heatYears' => [2022, 2023, 2024, 2025, 2026],
             'heatRows' => [
                 ['name' => 'Skor IPM Komposit (Poin)', 'values' => [73.15, 73.79, 74.30, 75.17, 75.99]],
@@ -4584,7 +4646,7 @@ class M_economy extends CI_Model {
         $invTotalFmt = number_format($invTotalTril, 2, ',', '.');
         $invPmdnFmt = number_format($invPmdn, 0, ',', '.');
         $invPmaFmt = number_format($invPma, 0, ',', '.');
-        $insight6 = "Total realisasi penanaman modal fisik di Kabupaten Banyuwangi pada tahun {$yr6} tercatat sebesar Rp {$invTotalFmt} Triliun ({$invDeltaStr} dibandingkan tahun lalu). Realisasi didominasi oleh investasi modal dalam negeri (PMDN) sebesar Rp {$invPmdnFmt} Miliar ({$pmdnShare}%) dan penanaman modal asing (PMA) sebesar Rp {$invPmaFmt} Miliar ({$pmaShare}%).";
+        $insight6 = "Total realisasi penanaman modal fisik di {$namaWilayah} pada tahun {$yr6} tercatat sebesar Rp {$invTotalFmt} Triliun ({$invDeltaStr} dibandingkan tahun lalu). Realisasi didominasi oleh investasi modal dalam negeri (PMDN) sebesar Rp {$invPmdnFmt} Miliar ({$pmdnShare}%) dan penanaman modal asing (PMA) sebesar Rp {$invPmaFmt} Miliar ({$pmaShare}%).";
 
         $ann6 = $getAnnual('INV-001', 1e12, 2, [
             2023 => 3.66,
@@ -4629,7 +4691,7 @@ class M_economy extends CI_Model {
             ],
             'coverage' => 'Data realisasi investasi mencatat proyek fisik PMA dan PMDN berdasarkan Laporan Kegiatan Penanaman Modal (LKPM) yang dihimpun DPMPTSP Banyuwangi.',
             'componentTitle' => 'Rincian Kuartal (Q1–Q4) & Komposisi Modal (PMA vs PMDN)',
-            'componentDesc' => "Rincian realisasi triwulanan dan sumber asal modal usaha di Kabupaten Banyuwangi pada tahun {$yr6}.",
+            'componentDesc' => "Rincian realisasi triwulanan dan sumber asal modal usaha di {$namaWilayah} pada tahun {$yr6}.",
             'components' => [
                 ['name' => 'Realisasi Kuartal 1 (Q1)', 'value' => $invQ1, 'unit' => 'Miliar Rp', 'context' => 'Laporan triwulan pertama LKPM', 'share' => round($invQ1 / max(1, $invTotalRaw/1e9) * 100, 1), 'benchmark' => 25.0],
                 ['name' => 'Realisasi Kuartal 2 (Q2)', 'value' => $invQ2, 'unit' => 'Miliar Rp', 'context' => 'Laporan triwulan kedua LKPM', 'share' => round($invQ2 / max(1, $invTotalRaw/1e9) * 100, 1), 'benchmark' => 25.0],
@@ -4642,7 +4704,7 @@ class M_economy extends CI_Model {
             'comparisonDesc' => 'Perbandingan nilai total investasi (PMA + PMDN) tahun ' . $yr6 . ' di Jawa Timur (dalam Triliun Rupiah).',
             'peers' => $getPeers('INV-001', $yr6, false, 1e12, 'Triliun Rp', 2, 'Realisasi investasi LKPM'),
             'heatTitle' => 'Peta Panas Realisasi Investasi per Kuartal (2023–2026)',
-            'heatDesc' => 'Distribusi pergerakan nilai investasi triwulanan di Kabupaten Banyuwangi (dalam Miliar Rupiah).',
+            'heatDesc' => 'Distribusi pergerakan nilai investasi triwulanan di {$namaWilayah} (dalam Miliar Rupiah).',
             'heatYears' => [2023, 2024, 2025, 2026],
             'heatRows' => [
                 ['name' => 'Kuartal 1 (Q1)', 'values' => [820.0, 200.0, 912.0, 925.0]],
@@ -4662,7 +4724,7 @@ class M_economy extends CI_Model {
         $igCurFmt = ($igCur >= 0 ? '+' : '') . number_format($igCur, 2, ',', '.');
         $igStatus = ($igCur >= 0) ? 'Meningkat' : 'Perlu perhatian';
         $trendNote7 = ($igCur >= 0) ? 'mencerminkan ekspansi positif minat pemodal dan perluasan skala usaha' : 'mencerminkan dinamika siklus penyelesaian proyek modal fisik dan evaluasi perizinan usaha';
-        $insight7 = "Laju pertumbuhan investasi tahunan Kabupaten Banyuwangi pada tahun {$yr7} tercatat sebesar {$igCurFmt}%, dengan status {$igStatus}. Pergerakan laju investasi ini {$trendNote7} di Kabupaten Banyuwangi.";
+        $insight7 = "Laju pertumbuhan investasi tahunan {$namaWilayah} pada tahun {$yr7} tercatat sebesar {$igCurFmt}%, dengan status {$igStatus}. Pergerakan laju investasi ini {$trendNote7} di Kabupaten Banyuwangi.";
 
         $cfg7 = [
             'name' => 'Pertumbuhan Investasi',
@@ -4693,7 +4755,7 @@ class M_economy extends CI_Model {
             ],
             'coverage' => 'Seri laju pertumbuhan investasi tahunan dihitung dari laporan LKPM berkala yang konsisten. Bedakan pertumbuhan persentase dengan nilai absolut nominal.',
             'componentTitle' => 'Pertumbuhan Menurut Kategori Permodalan (PMA vs PMDN)',
-            'componentDesc' => "Pertumbuhan tahunan per kategori asal penanaman modal di Kabupaten Banyuwangi pada tahun {$yr7}.",
+            'componentDesc' => "Pertumbuhan tahunan per kategori asal penanaman modal di {$namaWilayah} pada tahun {$yr7}.",
             'components' => [
                 ['name' => 'Pertumbuhan Total Investasi', 'value' => 1.43, 'unit' => '% yoy', 'context' => 'Laju tahunan nilai total realisasi modal', 'share' => 100, 'benchmark' => 5.20],
                 ['name' => 'Pertumbuhan PMDN (Dalam Negeri)', 'value' => -2.94, 'unit' => '% yoy', 'context' => 'Dinamika modal investor dalam negeri', 'share' => 92.2, 'benchmark' => 6.10],
@@ -4706,12 +4768,12 @@ class M_economy extends CI_Model {
                 ['name' => 'Kab. Gresik', 'value' => 24.50, 'unit' => '%', 'note' => 'Kawasan Industri Smelter', 'current' => false],
                 ['name' => 'Kota Surabaya', 'value' => 18.20, 'unit' => '%', 'note' => 'Pusat Jasa & Perdagangan', 'current' => false],
                 ['name' => 'Kab. Pasuruan', 'value' => 14.10, 'unit' => '%', 'note' => 'Kawasan Industri PIER', 'current' => false],
-                ['name' => 'Kab. Banyuwangi', 'value' => 1.43, 'unit' => '%', 'note' => 'Kabupaten Terpilih', 'current' => true],
+                ['name' => $namaWilayah, 'value' => 1.43, 'unit' => '%', 'note' => 'Kabupaten Terpilih', 'current' => true],
                 ['name' => 'Kab. Sidoarjo', 'value' => 8.60, 'unit' => '%', 'note' => 'Penyangga Surabaya', 'current' => false],
                 ['name' => 'Kab. Jember', 'value' => 4.30, 'unit' => '%', 'note' => 'Wilayah Sekitar', 'current' => false]
             ],
             'heatTitle' => 'Peta Panas Pertumbuhan Investasi Kuartalan (2023–2025)',
-            'heatDesc' => 'Fluktuasi pertumbuhan realisasi investasi triwulanan di Kabupaten Banyuwangi.',
+            'heatDesc' => 'Fluktuasi pertumbuhan realisasi investasi triwulanan di {$namaWilayah}.',
             'heatYears' => [2023, 2024, 2025],
             'heatRows' => [
                 ['name' => 'Kuartal 1 (Q1)', 'values' => [15.2, -75.6, 356.0]],

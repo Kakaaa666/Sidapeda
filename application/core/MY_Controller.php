@@ -66,7 +66,9 @@ class MY_Controller extends CI_Controller {
         $data['is_admin'] = $is_admin;
         $data['active_kode_wilayah'] = $this->M_economy->get_active_kode_wilayah();
         $data['nama_wilayah'] = $this->M_economy->get_nama_wilayah($data['active_kode_wilayah']);
-        $data['ews_list'] = $this->M_economy->get_ews_indicators();
+        if (!isset($data['ews_list']) && in_array(strtolower($this->router->fetch_class()), array('ews', 'ews_admin'))) {
+            $data['ews_list'] = $this->M_economy->get_ews_indicators();
+        }
         
         $this->load->view('layout/header', $data);
 
