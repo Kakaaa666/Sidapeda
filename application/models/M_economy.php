@@ -368,7 +368,7 @@ class M_economy extends CI_Model {
                     'perubahan' => (float)$row->perubahan,
                     'series' => json_decode($row->deret_historis, true) ?: array(),
                     'deret_historis' => $row->deret_historis,
-                    'kode_wilayah' => $row->kode_wilayah ?? $kode,
+                    'kode_wilayah' => $row->kode_wilayah ?? '',
                     'is_deleted' => (int)($row->is_deleted ?? 0),
                     'deleted_at' => $row->deleted_at ?? null
                 );
@@ -386,6 +386,258 @@ class M_economy extends CI_Model {
             array('id' => 7, 'name' => 'Kab. Jember', 'value' => 4.62, 'change' => 0.08, 'series' => array(4.80, 4.90, 5.00, 5.20, 5.10, -3.20, 3.70, 4.53, 4.54, 4.62)),
             array('id' => 8, 'name' => 'Kab. Pasuruan', 'value' => 4.55, 'change' => 0.05, 'series' => array(4.90, 5.00, 5.10, 5.40, 5.30, -3.80, 3.60, 4.48, 4.50, 4.55))
         );
+    }
+
+    /**
+     * Mengambil dataset komparasi antar wilayah (38 Kab/Kota + benchmark Provinsi Jawa Timur)
+     * untuk seluruh indikator yang tersedia dari Data Dashboard ekonomi.xlsx di database_ekonomi.
+     */
+    public function get_regional_comparison_datasets() {
+        $sectorNames = array(
+            'A' => 'Pertanian, Kehutanan & Perikanan',
+            'B' => 'Pertambangan & Penggalian',
+            'C' => 'Industri Pengolahan',
+            'D' => 'Pengadaan Listrik & Gas',
+            'E' => 'Pengadaan Air & Pengelolaan Sampah',
+            'F' => 'Konstruksi',
+            'G' => 'Perdagangan Besar & Eceran',
+            'H' => 'Transportasi & Pergudangan',
+            'I' => 'Akomodasi & Makan Minum',
+            'J' => 'Informasi & Komunikasi',
+            'K' => 'Jasa Keuangan & Asuransi',
+            'L' => 'Real Estate',
+            'MN' => 'Jasa Perusahaan',
+            'O' => 'Adm. Pemerintah & Jaminan Sosial',
+            'P' => 'Jasa Pendidikan',
+            'Q' => 'Jasa Kesehatan & Kegiatan Sosial',
+            'RSTU' => 'Jasa Lainnya',
+            'TM' => 'PDRB Tanpa Migas'
+        );
+
+        $defs = array(
+            'EKO-005' => array('name' => 'Pertumbuhan Ekonomi (PDRB ADHK)', 'group' => 'Indikator Makro Utama', 'unit' => '%', 'changeUnit' => ' pp', 'decimals' => 2, 'divisor' => 1),
+            'EKO-001' => array('name' => 'PDRB Total ADHB', 'group' => 'Indikator Makro Utama', 'unit' => ' Miliar Rp', 'changeUnit' => ' Miliar Rp', 'decimals' => 2, 'divisor' => 1),
+            'EKO-002' => array('name' => 'PDRB Total ADHK', 'group' => 'Indikator Makro Utama', 'unit' => ' Miliar Rp', 'changeUnit' => ' Miliar Rp', 'decimals' => 2, 'divisor' => 1),
+            'EKO-008' => array('name' => 'PDRB per Kapita ADHB', 'group' => 'Indikator Makro Utama', 'unit' => ' Juta Rp', 'changeUnit' => ' Juta Rp', 'decimals' => 2, 'divisor' => 1000),
+            'EKO-009' => array('name' => 'PDRB per Kapita ADHK', 'group' => 'Indikator Makro Utama', 'unit' => ' Juta Rp', 'changeUnit' => ' Juta Rp', 'decimals' => 2, 'divisor' => 1000),
+            'EKO-010' => array('name' => 'Konsumsi Rumah Tangga (ADHB)', 'group' => 'Komponen Pengeluaran PDRB', 'unit' => ' Miliar Rp', 'changeUnit' => ' Miliar Rp', 'decimals' => 2, 'divisor' => 1),
+            'EKO-010.K' => array('name' => 'Konsumsi Rumah Tangga (ADHK)', 'group' => 'Komponen Pengeluaran PDRB', 'unit' => ' Miliar Rp', 'changeUnit' => ' Miliar Rp', 'decimals' => 2, 'divisor' => 1),
+            'EKO-011' => array('name' => 'Pembentukan Modal Tetap Bruto / PMTB (ADHB)', 'group' => 'Komponen Pengeluaran PDRB', 'unit' => ' Miliar Rp', 'changeUnit' => ' Miliar Rp', 'decimals' => 2, 'divisor' => 1),
+            'EKO-011.K' => array('name' => 'Pembentukan Modal Tetap Bruto / PMTB (ADHK)', 'group' => 'Komponen Pengeluaran PDRB', 'unit' => ' Miliar Rp', 'changeUnit' => ' Miliar Rp', 'decimals' => 2, 'divisor' => 1),
+            'EKO-012' => array('name' => 'Konsumsi Pemerintah (ADHB)', 'group' => 'Komponen Pengeluaran PDRB', 'unit' => ' Miliar Rp', 'changeUnit' => ' Miliar Rp', 'decimals' => 2, 'divisor' => 1),
+            'EKO-012.K' => array('name' => 'Konsumsi Pemerintah (ADHK)', 'group' => 'Komponen Pengeluaran PDRB', 'unit' => ' Miliar Rp', 'changeUnit' => ' Miliar Rp', 'decimals' => 2, 'divisor' => 1),
+            'EKO-015.2' => array('name' => 'Konsumsi LNPRT (ADHB)', 'group' => 'Komponen Pengeluaran PDRB', 'unit' => ' Miliar Rp', 'changeUnit' => ' Miliar Rp', 'decimals' => 2, 'divisor' => 1),
+            'EKO-016.2' => array('name' => 'Konsumsi LNPRT (ADHK)', 'group' => 'Komponen Pengeluaran PDRB', 'unit' => ' Miliar Rp', 'changeUnit' => ' Miliar Rp', 'decimals' => 2, 'divisor' => 1),
+            'EKO-015.5' => array('name' => 'Perubahan Inventori (ADHB)', 'group' => 'Komponen Pengeluaran PDRB', 'unit' => ' Miliar Rp', 'changeUnit' => ' Miliar Rp', 'decimals' => 2, 'divisor' => 1),
+            'EKO-016.5' => array('name' => 'Perubahan Inventori (ADHK)', 'group' => 'Komponen Pengeluaran PDRB', 'unit' => ' Miliar Rp', 'changeUnit' => ' Miliar Rp', 'decimals' => 2, 'divisor' => 1),
+            'EKO-015.6' => array('name' => 'Net Ekspor (ADHB)', 'group' => 'Komponen Pengeluaran PDRB', 'unit' => ' Miliar Rp', 'changeUnit' => ' Miliar Rp', 'decimals' => 2, 'divisor' => 1),
+            'EKO-016.6' => array('name' => 'Net Ekspor (ADHK)', 'group' => 'Komponen Pengeluaran PDRB', 'unit' => ' Miliar Rp', 'changeUnit' => ' Miliar Rp', 'decimals' => 2, 'divisor' => 1),
+            'KES-001' => array('name' => 'Persentase Penduduk Miskin (P0)', 'group' => 'Kesejahteraan & Pembangunan Manusia (KES)', 'unit' => '%', 'changeUnit' => ' pp', 'decimals' => 2, 'divisor' => 1),
+            'KES-002' => array('name' => 'Jumlah Penduduk Miskin', 'group' => 'Kesejahteraan & Pembangunan Manusia (KES)', 'unit' => ' Ribu Jiwa', 'changeUnit' => ' Ribu Jiwa', 'decimals' => 2, 'divisor' => 1),
+            'KES-003' => array('name' => 'Garis Kemiskinan (GK)', 'group' => 'Kesejahteraan & Pembangunan Manusia (KES)', 'unit' => ' Rp/kap/bln', 'changeUnit' => ' Rp', 'decimals' => 0, 'divisor' => 1),
+            'KES-004' => array('name' => 'Indeks Kedalaman Kemiskinan (P1)', 'group' => 'Kesejahteraan & Pembangunan Manusia (KES)', 'unit' => ' Poin', 'changeUnit' => ' Poin', 'decimals' => 2, 'divisor' => 1),
+            'KES-005' => array('name' => 'Indeks Keparahan Kemiskinan (P2)', 'group' => 'Kesejahteraan & Pembangunan Manusia (KES)', 'unit' => ' Poin', 'changeUnit' => ' Poin', 'decimals' => 2, 'divisor' => 1),
+            'KES-007' => array('name' => 'Indeks Pembangunan Manusia (IPM)', 'group' => 'Kesejahteraan & Pembangunan Manusia (KES)', 'unit' => ' Poin', 'changeUnit' => ' Poin', 'decimals' => 2, 'divisor' => 1),
+            'KES-008' => array('name' => 'Umur Harapan Hidup (UHH)', 'group' => 'Kesejahteraan & Pembangunan Manusia (KES)', 'unit' => ' Tahun', 'changeUnit' => ' Tahun', 'decimals' => 2, 'divisor' => 1),
+            'KES-009' => array('name' => 'Harapan Lama Sekolah (HLS)', 'group' => 'Kesejahteraan & Pembangunan Manusia (KES)', 'unit' => ' Tahun', 'changeUnit' => ' Tahun', 'decimals' => 2, 'divisor' => 1),
+            'KES-010' => array('name' => 'Rata-rata Lama Sekolah (RLS)', 'group' => 'Kesejahteraan & Pembangunan Manusia (KES)', 'unit' => ' Tahun', 'changeUnit' => ' Tahun', 'decimals' => 2, 'divisor' => 1),
+            'KES-011' => array('name' => 'Pengeluaran per Kapita Disesuaikan', 'group' => 'Kesejahteraan & Pembangunan Manusia (KES)', 'unit' => ' Ribu Rp/thn', 'changeUnit' => ' Ribu Rp', 'decimals' => 0, 'divisor' => 1),
+            'KES-012' => array('name' => 'Rata-rata Pengeluaran per Kapita RT', 'group' => 'Kesejahteraan & Pembangunan Manusia (KES)', 'unit' => ' Rp/kap/bln', 'changeUnit' => ' Rp', 'decimals' => 0, 'divisor' => 1),
+            'INV-001' => array('name' => 'Realisasi Investasi Total (PMA & PMDN)', 'group' => 'Investasi & Penanaman Modal (INV)', 'unit' => ' Miliar Rp', 'changeUnit' => ' Miliar Rp', 'decimals' => 2, 'divisor' => 1000000000),
+            'INV-002' => array('name' => 'Realisasi Investasi PMA (Asing)', 'group' => 'Investasi & Penanaman Modal (INV)', 'unit' => ' Miliar Rp', 'changeUnit' => ' Miliar Rp', 'decimals' => 2, 'divisor' => 1000000000),
+            'INV-003' => array('name' => 'Realisasi Investasi PMDN (Domestik)', 'group' => 'Investasi & Penanaman Modal (INV)', 'unit' => ' Miliar Rp', 'changeUnit' => ' Miliar Rp', 'decimals' => 2, 'divisor' => 1000000000),
+            'INV-001.Q1' => array('name' => 'Realisasi Investasi Total - Kuartal 1 (Q1)', 'group' => 'Investasi & Penanaman Modal (INV)', 'unit' => ' Miliar Rp', 'changeUnit' => ' Miliar Rp', 'decimals' => 2, 'divisor' => 1000000000),
+            'INV-001.Q2' => array('name' => 'Realisasi Investasi Total - Kuartal 2 (Q2)', 'group' => 'Investasi & Penanaman Modal (INV)', 'unit' => ' Miliar Rp', 'changeUnit' => ' Miliar Rp', 'decimals' => 2, 'divisor' => 1000000000),
+            'INV-001.Q3' => array('name' => 'Realisasi Investasi Total - Kuartal 3 (Q3)', 'group' => 'Investasi & Penanaman Modal (INV)', 'unit' => ' Miliar Rp', 'changeUnit' => ' Miliar Rp', 'decimals' => 2, 'divisor' => 1000000000),
+            'INV-001.Q4' => array('name' => 'Realisasi Investasi Total - Kuartal 4 (Q4)', 'group' => 'Investasi & Penanaman Modal (INV)', 'unit' => ' Miliar Rp', 'changeUnit' => ' Miliar Rp', 'decimals' => 2, 'divisor' => 1000000000),
+            'NAK-001' => array('name' => 'Jumlah Penduduk Pertengahan Tahun', 'group' => 'Kependudukan & Ketenagakerjaan (NAK & TK)', 'unit' => ' Ribu Jiwa', 'changeUnit' => ' Ribu Jiwa', 'decimals' => 2, 'divisor' => 1),
+            'TK-005' => array('name' => 'Tingkat Pengangguran Terbuka (TPT)', 'group' => 'Kependudukan & Ketenagakerjaan (NAK & TK)', 'unit' => '%', 'changeUnit' => ' pp', 'decimals' => 2, 'divisor' => 1),
+            'TK-006' => array('name' => 'Tingkat Partisipasi Angkatan Kerja (TPAK)', 'group' => 'Kependudukan & Ketenagakerjaan (NAK & TK)', 'unit' => '%', 'changeUnit' => ' pp', 'decimals' => 2, 'divisor' => 1),
+            'TK-009' => array('name' => 'Rata-rata Upah/Gaji Buruh/Karyawan', 'group' => 'Kependudukan & Ketenagakerjaan (NAK & TK)', 'unit' => ' Rp/bln', 'changeUnit' => ' Rp', 'decimals' => 0, 'divisor' => 1),
+            'TK-001' => array('name' => 'Penduduk Usia Kerja (15 Tahun Ke Atas)', 'group' => 'Kependudukan & Ketenagakerjaan (NAK & TK)', 'unit' => ' Orang', 'changeUnit' => ' Orang', 'decimals' => 0, 'divisor' => 1),
+            'TK-002' => array('name' => 'Jumlah Angkatan Kerja', 'group' => 'Kependudukan & Ketenagakerjaan (NAK & TK)', 'unit' => ' Orang', 'changeUnit' => ' Orang', 'decimals' => 0, 'divisor' => 1),
+            'TK-003' => array('name' => 'Jumlah Penduduk Bekerja', 'group' => 'Kependudukan & Ketenagakerjaan (NAK & TK)', 'unit' => ' Orang', 'changeUnit' => ' Orang', 'decimals' => 0, 'divisor' => 1),
+            'TK-004' => array('name' => 'Jumlah Pengangguran', 'group' => 'Kependudukan & Ketenagakerjaan (NAK & TK)', 'unit' => ' Orang', 'changeUnit' => ' Orang', 'decimals' => 0, 'divisor' => 1),
+            'TK-010' => array('name' => 'Tingkat Setengah Pengangguran', 'group' => 'Kependudukan & Ketenagakerjaan (NAK & TK)', 'unit' => '%', 'changeUnit' => ' pp', 'decimals' => 2, 'divisor' => 1),
+            'TK-010.JML' => array('name' => 'Jumlah Setengah Pengangguran', 'group' => 'Kependudukan & Ketenagakerjaan (NAK & TK)', 'unit' => ' Orang', 'changeUnit' => ' Orang', 'decimals' => 0, 'divisor' => 1),
+            'PAR-005' => array('name' => 'Jumlah Kamar Hotel & Akomodasi (Total)', 'group' => 'Pariwisata & Akomodasi (PAR)', 'unit' => ' Kamar', 'changeUnit' => ' Kamar', 'decimals' => 0, 'divisor' => 1),
+            'PAR-005.BIN' => array('name' => 'Jumlah Kamar Hotel Berbintang', 'group' => 'Pariwisata & Akomodasi (PAR)', 'unit' => ' Kamar', 'changeUnit' => ' Kamar', 'decimals' => 0, 'divisor' => 1),
+            'PAR-005.NON' => array('name' => 'Jumlah Kamar Hotel Non-Bintang', 'group' => 'Pariwisata & Akomodasi (PAR)', 'unit' => ' Kamar', 'changeUnit' => ' Kamar', 'decimals' => 0, 'divisor' => 1),
+            'HRG-001' => array('name' => 'Indeks Harga Konsumen (IHK) Umum (Tahunan)', 'group' => 'Harga, IHK & Inflasi (HRG)', 'unit' => ' Poin', 'changeUnit' => ' Poin', 'decimals' => 2, 'divisor' => 1),
+            'HRG-001.OKT' => array('name' => 'Indeks Harga Konsumen (IHK) Umum - Oktober', 'group' => 'Harga, IHK & Inflasi (HRG)', 'unit' => ' Poin', 'changeUnit' => ' Poin', 'decimals' => 2, 'divisor' => 1),
+            'HRG-004' => array('name' => 'Inflasi Tahunan (YoY)', 'group' => 'Harga, IHK & Inflasi (HRG)', 'unit' => '%', 'changeUnit' => ' pp', 'decimals' => 2, 'divisor' => 1),
+            'HRG-004.OKT' => array('name' => 'Inflasi Tahunan (YoY) - Oktober', 'group' => 'Harga, IHK & Inflasi (HRG)', 'unit' => '%', 'changeUnit' => ' pp', 'decimals' => 2, 'divisor' => 1),
+            'HRG-003.OKT' => array('name' => 'Inflasi Bulanan (MtM) - Oktober', 'group' => 'Harga, IHK & Inflasi (HRG)', 'unit' => '%', 'changeUnit' => ' pp', 'decimals' => 2, 'divisor' => 1),
+            'HRG-002.01' => array('name' => 'IHK Kelompok: Makanan, Minuman & Tembakau', 'group' => 'IHK Kelompok Pengeluaran (HRG-002)', 'unit' => ' Poin', 'changeUnit' => ' Poin', 'decimals' => 2, 'divisor' => 1),
+            'HRG-002.02' => array('name' => 'IHK Kelompok: Pakaian & Alas Kaki', 'group' => 'IHK Kelompok Pengeluaran (HRG-002)', 'unit' => ' Poin', 'changeUnit' => ' Poin', 'decimals' => 2, 'divisor' => 1),
+            'HRG-002.03' => array('name' => 'IHK Kelompok: Perumahan, Air, Listrik & BBM', 'group' => 'IHK Kelompok Pengeluaran (HRG-002)', 'unit' => ' Poin', 'changeUnit' => ' Poin', 'decimals' => 2, 'divisor' => 1),
+            'HRG-002.04' => array('name' => 'IHK Kelompok: Perlengkapan & Pemeliharaan RT', 'group' => 'IHK Kelompok Pengeluaran (HRG-002)', 'unit' => ' Poin', 'changeUnit' => ' Poin', 'decimals' => 2, 'divisor' => 1),
+            'HRG-002.05' => array('name' => 'IHK Kelompok: Kesehatan', 'group' => 'IHK Kelompok Pengeluaran (HRG-002)', 'unit' => ' Poin', 'changeUnit' => ' Poin', 'decimals' => 2, 'divisor' => 1),
+            'HRG-002.06' => array('name' => 'IHK Kelompok: Transportasi', 'group' => 'IHK Kelompok Pengeluaran (HRG-002)', 'unit' => ' Poin', 'changeUnit' => ' Poin', 'decimals' => 2, 'divisor' => 1),
+            'HRG-002.07' => array('name' => 'IHK Kelompok: Informasi, Komunikasi & Jasa Keuangan', 'group' => 'IHK Kelompok Pengeluaran (HRG-002)', 'unit' => ' Poin', 'changeUnit' => ' Poin', 'decimals' => 2, 'divisor' => 1),
+            'HRG-002.08' => array('name' => 'IHK Kelompok: Rekreasi, Olahraga & Budaya', 'group' => 'IHK Kelompok Pengeluaran (HRG-002)', 'unit' => ' Poin', 'changeUnit' => ' Poin', 'decimals' => 2, 'divisor' => 1),
+            'HRG-002.09' => array('name' => 'IHK Kelompok: Pendidikan', 'group' => 'IHK Kelompok Pengeluaran (HRG-002)', 'unit' => ' Poin', 'changeUnit' => ' Poin', 'decimals' => 2, 'divisor' => 1),
+            'HRG-002.10' => array('name' => 'IHK Kelompok: Penyediaan Makanan & Minuman/Restoran', 'group' => 'IHK Kelompok Pengeluaran (HRG-002)', 'unit' => ' Poin', 'changeUnit' => ' Poin', 'decimals' => 2, 'divisor' => 1),
+            'HRG-002.11' => array('name' => 'IHK Kelompok: Perawatan Pribadi & Jasa Lainnya', 'group' => 'IHK Kelompok Pengeluaran (HRG-002)', 'unit' => ' Poin', 'changeUnit' => ' Poin', 'decimals' => 2, 'divisor' => 1)
+        );
+
+        foreach ($sectorNames as $secKey => $secLabel) {
+            $defs["EKO-006.{$secKey}"] = array('name' => "Pertumbuhan Sektor: {$secLabel}", 'group' => 'Pertumbuhan Sektoral (PDRB ADHK)', 'unit' => '%', 'changeUnit' => ' pp', 'decimals' => 2, 'divisor' => 1);
+        }
+        foreach ($sectorNames as $secKey => $secLabel) {
+            $defs["EKO-007.{$secKey}"] = array('name' => "Kontribusi Sektor: {$secLabel}", 'group' => 'Kontribusi / Share Sektoral', 'unit' => '%', 'changeUnit' => ' pp', 'decimals' => 2, 'divisor' => 1);
+        }
+        foreach ($sectorNames as $secKey => $secLabel) {
+            $defs["EKO-003.{$secKey}"] = array('name' => "PDRB Sektoral ADHB: {$secLabel}", 'group' => 'PDRB Lapangan Usaha (ADHB)', 'unit' => ' Miliar Rp', 'changeUnit' => ' Miliar Rp', 'decimals' => 2, 'divisor' => 1);
+        }
+        foreach ($sectorNames as $secKey => $secLabel) {
+            $defs["EKO-004.{$secKey}"] = array('name' => "PDRB Sektoral ADHK: {$secLabel}", 'group' => 'PDRB Lapangan Usaha (ADHK)', 'unit' => ' Miliar Rp', 'changeUnit' => ' Miliar Rp', 'decimals' => 2, 'divisor' => 1);
+        }
+
+        // Canonical list of 38 Kab/Kota from perbandingan_daerah (or kodewilayah fallback)
+        $baseRegions = $this->get_regional_growth();
+        $regionNames = array();
+        foreach ($baseRegions as $br) {
+            if (!empty($br['kode_wilayah']) && $br['kode_wilayah'] !== '35.00') {
+                $regionNames[$br['kode_wilayah']] = $br['name'];
+            }
+        }
+        if (count($regionNames) < 38) {
+            foreach ($this->get_daftar_kab_kota() as $dk) {
+                if (!isset($regionNames[$dk['kode']]) && $dk['kode'] !== '35.00') {
+                    $regionNames[$dk['kode']] = $dk['nama'];
+                }
+            }
+        }
+        ksort($regionNames);
+
+        // Single batch query for all target indicator codes
+        $codes = array_keys($defs);
+        $rows = $this->db->select('kode_indikator, kode_wilayah, wilayah, tahun, periode, nilai')
+            ->where_in('kode_indikator', $codes)
+            ->like('kode_wilayah', '35.', 'after')
+            ->where('is_deleted', 0)
+            ->where('status_validasi !=', 'Ditolak')
+            ->order_by('kode_indikator', 'ASC')
+            ->order_by('kode_wilayah', 'ASC')
+            ->order_by('tahun', 'ASC')
+            ->get('database_ekonomi')
+            ->result_array();
+
+        $byCode = array();
+        $yearsByCode = array();
+        foreach ($rows as $r) {
+            $c = $r['kode_indikator'];
+            $kw = trim($r['kode_wilayah']);
+            $yr = (int)$r['tahun'];
+            $isAnnual = (strcasecmp(trim($r['periode'] ?? ''), 'Tahunan') === 0);
+            if (!isset($byCode[$c][$kw][$yr]) || $isAnnual) {
+                $byCode[$c][$kw][$yr] = (float)$r['nilai'];
+            }
+            $yearsByCode[$c][$yr] = true;
+            if ($kw !== '35.00' && !isset($regionNames[$kw]) && !empty($r['wilayah'])) {
+                $regionNames[$kw] = $r['wilayah'];
+            }
+        }
+
+        $datasets = array();
+        foreach ($defs as $code => $meta) {
+            $divisor = $meta['divisor'] ?: 1;
+            $decimals = $meta['decimals'] ?? 2;
+
+            // Special handling for EKO-005: keep sync with perbandingan_daerah table
+            if ($code === 'EKO-005' && !empty($baseRegions)) {
+                $yrs = !empty($yearsByCode[$code]) ? array_keys($yearsByCode[$code]) : range(2016, 2025);
+                sort($yrs);
+                $benchSeries = array();
+                if (!empty($byCode[$code]['35.00'])) {
+                    foreach ($yrs as $yr) {
+                        $benchSeries[] = isset($byCode[$code]['35.00'][$yr]) ? round($byCode[$code]['35.00'][$yr] / $divisor, $decimals) : null;
+                    }
+                }
+                $regs = array();
+                foreach ($baseRegions as $br) {
+                    $regs[] = array(
+                        'kode_wilayah' => $br['kode_wilayah'] ?? '',
+                        'name' => $br['name'],
+                        'value' => round((float)$br['value'], $decimals),
+                        'change' => round((float)$br['change'], $decimals),
+                        'series' => array_map(function($v) use ($decimals) { return round((float)$v, $decimals); }, $br['series'] ?? array())
+                    );
+                }
+                $datasets[$code] = array(
+                    'code' => $code,
+                    'name' => $meta['name'],
+                    'group' => $meta['group'],
+                    'unit' => $meta['unit'],
+                    'changeUnit' => $meta['changeUnit'],
+                    'decimals' => $decimals,
+                    'years' => array_values($yrs),
+                    'benchmarkName' => !empty($benchSeries) ? 'Provinsi Jawa Timur' : null,
+                    'benchmarkSeries' => $benchSeries,
+                    'regions' => $regs
+                );
+                continue;
+            }
+
+            if (empty($byCode[$code]) || empty($yearsByCode[$code])) {
+                continue;
+            }
+
+            $yrs = array_keys($yearsByCode[$code]);
+            sort($yrs);
+
+            $benchSeries = array();
+            if (!empty($byCode[$code]['35.00'])) {
+                foreach ($yrs as $yr) {
+                    $benchSeries[] = isset($byCode[$code]['35.00'][$yr]) ? round($byCode[$code]['35.00'][$yr] / $divisor, $decimals) : null;
+                }
+            }
+
+            $regs = array();
+            foreach ($regionNames as $kw => $rName) {
+                if (empty($byCode[$code][$kw])) continue;
+                $series = array();
+                $validVals = array();
+                foreach ($yrs as $yr) {
+                    if (isset($byCode[$code][$kw][$yr])) {
+                        $v = round($byCode[$code][$kw][$yr] / $divisor, $decimals);
+                        $series[] = $v;
+                        $validVals[] = $v;
+                    } else {
+                        $series[] = null;
+                    }
+                }
+                if (empty($validVals)) continue;
+                $latest = end($validVals);
+                $prev = count($validVals) > 1 ? $validVals[count($validVals) - 2] : $latest;
+                $regs[] = array(
+                    'kode_wilayah' => $kw,
+                    'name' => $rName,
+                    'value' => $latest,
+                    'change' => round($latest - $prev, $decimals),
+                    'series' => $series
+                );
+            }
+
+            if (empty($regs)) continue;
+            usort($regs, function($a, $b) { return $b['value'] <=> $a['value']; });
+
+            $datasets[$code] = array(
+                'code' => $code,
+                'name' => $meta['name'],
+                'group' => $meta['group'],
+                'unit' => $meta['unit'],
+                'changeUnit' => $meta['changeUnit'],
+                'decimals' => $decimals,
+                'years' => array_values($yrs),
+                'benchmarkName' => !empty($benchSeries) ? 'Provinsi Jawa Timur' : null,
+                'benchmarkSeries' => $benchSeries,
+                'regions' => $regs
+            );
+        }
+
+        return $datasets;
     }
 
     public function get_regional_by_id($id) {
@@ -757,7 +1009,6 @@ class M_economy extends CI_Model {
                     'sumber_data'          => $sourceVal,
                     'definisi_operasional' => $defVal,
                     'kode_wilayah'         => $kodeWilayah,
-                    'status_validasi'      => 'Perlu review',
                     'is_deleted'           => 0
                 ));
             } else if (!empty($defVal) && empty($catExists['definisi_operasional'])) {
@@ -1115,7 +1366,11 @@ class M_economy extends CI_Model {
 
         $recByYear = array();
         foreach ($records as $r) {
-            $recByYear[(int)$r['tahun']] = $r;
+            $yr = (int)$r['tahun'];
+            $p = trim((string)($r['periode'] ?? ''));
+            if (!isset($recByYear[$yr]) || $p === 'Tahunan' || $p === 'Semesteran (Agustus)') {
+                $recByYear[$yr] = $r;
+            }
         }
 
         $allYears = array_keys($recByYear);
@@ -1262,7 +1517,6 @@ class M_economy extends CI_Model {
                 'sumber_data'          => $source,
                 'definisi_operasional' => $def,
                 'kode_wilayah'         => $kodeWil,
-                'status_validasi'      => 'Perlu review',
                 'is_deleted'           => 0
             ));
         }
@@ -1275,11 +1529,23 @@ class M_economy extends CI_Model {
             if ($rawVal === null || $rawVal === '') continue;
             $val = $this->clean_numeric_value($rawVal);
 
+            // Prioritaskan rekaman Tahunan / Semesteran agar tidak menimpa baris bulanan pertama secara acak
             $existing = $this->db->where('kode_wilayah', $kodeWil)
                 ->where('kode_indikator', $code)
                 ->where('tahun', $yr)
+                ->where_in('periode', array('Tahunan', 'Semesteran (Agustus)'))
+                ->where('is_deleted', 0)
                 ->get('database_ekonomi')
                 ->row_array();
+
+            if (!$existing) {
+                $existing = $this->db->where('kode_wilayah', $kodeWil)
+                    ->where('kode_indikator', $code)
+                    ->where('tahun', $yr)
+                    ->where('is_deleted', 0)
+                    ->get('database_ekonomi')
+                    ->row_array();
+            }
 
             if ($existing) {
                 $this->db->where('id', (int)$existing['id'])->update('database_ekonomi', array(
@@ -1319,6 +1585,9 @@ class M_economy extends CI_Model {
         }
 
         $this->db->trans_complete();
+        if (!$this->db->trans_status()) {
+            return 0;
+        }
         return $savedCount;
     }
 
@@ -2355,6 +2624,8 @@ class M_economy extends CI_Model {
         $kodeWil = $this->get_active_kode_wilayah($kode_wilayah);
         $namaWil = $this->get_nama_wilayah($kodeWil);
         $parentCode = strtoupper(trim($parentCode ?: 'EKO-003'));
+        $years = is_array($years) ? $years : array();
+        $matrixValues = is_array($matrixValues) ? $matrixValues : array();
         $defs = $this->get_sectoral_definitions($parentCode);
 
         $isInv = in_array($parentCode, array('INV-001', 'INV-002', 'INV-003'));
@@ -3054,6 +3325,224 @@ class M_economy extends CI_Model {
         }
     }
 
+    /**
+     * Evaluasi status risiko EWS 3 tingkat (Normal, Waspada, Kritis):
+     * - Tidak melampaui batas -> Normal
+     * - Melampaui/menyentuh batas dengan deviasi < 10% -> Waspada
+     * - Melampaui batas dengan deviasi >= 10% -> Kritis
+     */
+    private function evaluate_ews_status($val, $th, $dir = 'above') {
+        $v = (float)$val;
+        $t = (float)$th;
+        $d = (strtolower((string)$dir) === 'below') ? 'below' : 'above';
+        $breached = ($d === 'below') ? ($v < $t) : ($v > $t);
+        if (!$breached) {
+            return ($v == $t) ? 'Waspada' : 'Normal';
+        }
+        $distance = ($t == 0) ? 100.0 : (abs($v - $t) / abs($t) * 100.0);
+        return ($distance >= 10.0) ? 'Kritis' : 'Waspada';
+    }
+
+    /**
+     * Daftar 5 indikator resmi Early Warning System yang ditampilkan pada EWS & Beranda.
+     */
+    private function get_curated_ews_definitions() {
+        return array(
+            'HRG-002.01' => array(
+                'code' => 'HRG-002.01',
+                'name' => 'Inflasi pangan',
+                'source' => 'Harga pangan mingguan',
+                'klaster' => 'Harga dan daya beli',
+                'unit' => '% yoy',
+                'default_threshold' => 7.0,
+                'default_direction' => 'above',
+                'mode' => 'yoy_food_cpi'
+            ),
+            'INV-001' => array(
+                'code' => 'INV-001',
+                'name' => 'Pertumbuhan investasi',
+                'source' => 'Realisasi investasi',
+                'klaster' => 'Investasi & penanaman modal',
+                'unit' => '%',
+                'default_threshold' => 10.0,
+                'default_direction' => 'below',
+                'mode' => 'yoy_growth'
+            ),
+            'TK-005' => array(
+                'code' => 'TK-005',
+                'name' => 'Tingkat Pengangguran Terbuka',
+                'source' => 'Sakernas',
+                'klaster' => 'Ketenagakerjaan',
+                'unit' => '%',
+                'default_threshold' => 5.0,
+                'default_direction' => 'above',
+                'mode' => 'direct_latest'
+            ),
+            'EKO-005' => array(
+                'code' => 'EKO-005',
+                'name' => 'Pertumbuhan ekonomi',
+                'source' => 'PDRB ADHK',
+                'klaster' => 'Output & Pertumbuhan',
+                'unit' => '%',
+                'default_threshold' => 4.5,
+                'default_direction' => 'below',
+                'mode' => 'direct_annual'
+            ),
+            'HRG-005.02' => array(
+                'code' => 'HRG-005.02',
+                'name' => 'Harga beras medium',
+                'source' => 'Panel harga pangan',
+                'klaster' => 'Harga dan daya beli',
+                'unit' => 'Rp/kg',
+                'default_threshold' => 15000.0,
+                'default_direction' => 'above',
+                'mode' => 'direct_daily_or_annual'
+            )
+        );
+    }
+
+    /**
+     * Menghitung nilai riil aktual dari database_ekonomi tervalidasi untuk salah satu dari 5 indikator EWS resmi.
+     */
+    private function compute_curated_ews_value($code, $kode_wil, $year = null) {
+        $defs = $this->get_curated_ews_definitions();
+        if (!isset($defs[$code])) {
+            return array('value' => null, 'year' => null);
+        }
+        $mode = $defs[$code]['mode'];
+        $yInt = ($year && is_numeric($year)) ? (int)$year : null;
+
+        if ($mode === 'yoy_food_cpi') {
+            $rows = $this->db->select('tahun, periode, nilai')
+                ->where('kode_indikator', $code)
+                ->where('kode_wilayah', $kode_wil)
+                ->where('status_validasi', 'Tervalidasi')
+                ->where('is_deleted', 0)
+                ->order_by('tahun', 'ASC')
+                ->get('database_ekonomi')
+                ->result_array();
+            if (empty($rows)) return array('value' => null, 'year' => null);
+
+            $monthIdxMap = array(
+                'Bulanan (Januari)' => 1, 'Bulanan (Februari)' => 2, 'Bulanan (Maret)' => 3, 'Bulanan (April)' => 4,
+                'Bulanan (Mei)' => 5, 'Bulanan (Juni)' => 6, 'Bulanan (Juli)' => 7, 'Bulanan (Agustus)' => 8,
+                'Bulanan (September)' => 9, 'Bulanan (Oktober)' => 10, 'Bulanan (November)' => 11, 'Bulanan (Desember)' => 12
+            );
+            $byYearMonth = array();
+            $annualByYear = array();
+            foreach ($rows as $r) {
+                $yr = (int)$r['tahun'];
+                $p = trim($r['periode']);
+                if (isset($monthIdxMap[$p])) {
+                    $byYearMonth[$yr][$monthIdxMap[$p]] = (float)$r['nilai'];
+                } elseif (strcasecmp($p, 'Tahunan') === 0) {
+                    $annualByYear[$yr] = (float)$r['nilai'];
+                }
+            }
+            $allYears = array_unique(array_merge(array_keys($byYearMonth), array_keys($annualByYear)));
+            sort($allYears);
+            $targetYr = $yInt ?: (!empty($allYears) ? end($allYears) : null);
+            if ($targetYr && isset($byYearMonth[$targetYr]) && isset($byYearMonth[$targetYr - 1])) {
+                $commonMonths = array_intersect(array_keys($byYearMonth[$targetYr]), array_keys($byYearMonth[$targetYr - 1]));
+                if (!empty($commonMonths)) {
+                    $latestM = max($commonMonths);
+                    $curV = $byYearMonth[$targetYr][$latestM];
+                    $prevV = $byYearMonth[$targetYr - 1][$latestM];
+                    if ($prevV != 0) {
+                        return array('value' => round((($curV - $prevV) / $prevV) * 100, 2), 'year' => $targetYr);
+                    }
+                }
+            }
+            if ($targetYr && isset($annualByYear[$targetYr]) && isset($annualByYear[$targetYr - 1]) && $annualByYear[$targetYr - 1] != 0) {
+                return array('value' => round((($annualByYear[$targetYr] - $annualByYear[$targetYr - 1]) / $annualByYear[$targetYr - 1]) * 100, 2), 'year' => $targetYr);
+            }
+            return array('value' => null, 'year' => $targetYr);
+        }
+
+        if ($mode === 'yoy_growth') {
+            $rows = $this->db->select('tahun, nilai')
+                ->where('kode_indikator', $code)
+                ->where('kode_wilayah', $kode_wil)
+                ->where('periode', 'Tahunan')
+                ->where('status_validasi', 'Tervalidasi')
+                ->where('is_deleted', 0)
+                ->order_by('tahun', 'ASC')
+                ->get('database_ekonomi')
+                ->result_array();
+            $annual = array();
+            foreach ($rows as $r) {
+                $annual[(int)$r['tahun']] = (float)$r['nilai'];
+            }
+            $yrs = array_keys($annual);
+            sort($yrs);
+            $targetYr = $yInt ?: (!empty($yrs) ? end($yrs) : null);
+            if ($targetYr && isset($annual[$targetYr]) && isset($annual[$targetYr - 1]) && $annual[$targetYr - 1] != 0) {
+                return array('value' => round((($annual[$targetYr] - $annual[$targetYr - 1]) / $annual[$targetYr - 1]) * 100, 2), 'year' => $targetYr);
+            }
+            return array('value' => null, 'year' => $targetYr);
+        }
+
+        if ($mode === 'direct_daily_or_annual') {
+            $this->db->select('tahun, periode, nilai')
+                ->where('kode_indikator', $code)
+                ->where('kode_wilayah', $kode_wil)
+                ->where('status_validasi', 'Tervalidasi')
+                ->where('is_deleted', 0);
+            if ($yInt) {
+                $this->db->where('tahun', $yInt);
+            }
+            $rows = $this->db->order_by('tahun', 'DESC')->get('database_ekonomi')->result_array();
+            $bestYear = null;
+            $bestDailyDate = '';
+            $bestDailyVal = null;
+            $bestAnnualVal = null;
+            foreach ($rows as $r) {
+                $yr = (int)$r['tahun'];
+                if ($bestYear === null) {
+                    $bestYear = $yr;
+                }
+                if ($yr !== $bestYear) {
+                    continue;
+                }
+                $p = trim($r['periode']);
+                if (preg_match('/^Harian\s*\(([\d\-]+)\)$/i', $p, $m)) {
+                    if ($m[1] >= $bestDailyDate) {
+                        $bestDailyDate = $m[1];
+                        $bestDailyVal = (float)$r['nilai'];
+                    }
+                } elseif (strcasecmp($p, 'Tahunan') === 0 && $bestAnnualVal === null) {
+                    $bestAnnualVal = (float)$r['nilai'];
+                }
+            }
+            if ($bestDailyVal !== null) {
+                return array('value' => round($bestDailyVal, 2), 'year' => $bestYear);
+            }
+            if ($bestAnnualVal !== null) {
+                return array('value' => round($bestAnnualVal, 2), 'year' => $bestYear);
+            }
+            return array('value' => null, 'year' => $bestYear);
+        }
+
+        // direct_annual or direct_latest
+        $this->db->select('tahun, nilai')
+            ->where('kode_indikator', $code)
+            ->where('kode_wilayah', $kode_wil)
+            ->where("periode NOT LIKE 'Harian (%'")
+            ->where('status_validasi', 'Tervalidasi')
+            ->where('is_deleted', 0);
+        if ($mode === 'direct_annual') {
+            $this->db->where('periode', 'Tahunan');
+        }
+        if ($yInt) {
+            $this->db->where('tahun', $yInt);
+        }
+        $row = $this->db->order_by('tahun', 'DESC')->order_by('id', 'DESC')->limit(1)->get('database_ekonomi')->row_array();
+        if ($row) {
+            return array('value' => round((float)$row['nilai'], 2), 'year' => (int)$row['tahun']);
+        }
+        return array('value' => null, 'year' => $yInt);
+    }
+
     public function get_ews_indicators($status = null, $year = null, $kode_wilayah = null) {
         $kode_wil = $this->get_active_kode_wilayah($kode_wilayah);
         if ($status !== 'Terhapus' && $status !== 'Sampah') {
@@ -3102,66 +3591,55 @@ class M_economy extends CI_Model {
             return $results;
         }
 
-        // Ambil data aktif dari early_warning
-        $this->db->select("e.*, d.nilai as val_db, d.tahun as yr_db, d.satuan as sat_db, d.klaster as klaster_db, k.klaster as klaster_katalog");
-        $this->db->from('early_warning e');
-        $this->db->where('e.kode_wilayah', $kode_wil);
-        $escapedWil = $this->db->escape($kode_wil);
-
-        if ($year && is_numeric($year)) {
-            $yInt = (int)$year;
-            $this->db->join("database_ekonomi d", "d.kode_indikator = e.kode_indikator AND d.kode_wilayah = {$escapedWil} AND d.tahun = {$yInt} AND d.periode NOT LIKE 'Harian (%' AND d.status_validasi = 'Tervalidasi' AND d.is_deleted = 0", "left");
-        } else {
-            $this->db->join("(SELECT d1.* FROM database_ekonomi d1 
-                INNER JOIN (
-                    SELECT kode_indikator, kode_wilayah, MAX(tahun) as max_yr 
-                    FROM database_ekonomi 
-                    WHERE status_validasi = 'Tervalidasi' AND is_deleted = 0 AND periode NOT LIKE 'Harian (%' AND kode_wilayah = {$escapedWil}
-                    GROUP BY kode_indikator, kode_wilayah
-                ) d2 ON d1.kode_indikator = d2.kode_indikator AND d1.kode_wilayah = d2.kode_wilayah AND d1.tahun = d2.max_yr
-                WHERE d1.status_validasi = 'Tervalidasi' AND d1.is_deleted = 0 AND d1.periode NOT LIKE 'Harian (%' AND d1.kode_wilayah = {$escapedWil}
-            ) d", "d.kode_indikator = e.kode_indikator", "left");
+        // Ambil konfigurasi tersimpan di early_warning untuk 5 indikator resmi EWS
+        $curatedDefs = $this->get_curated_ews_definitions();
+        $targetCodes = array_keys($curatedDefs);
+        $ewsRows = $this->db->where('kode_wilayah', $kode_wil)
+            ->where_in('kode_indikator', $targetCodes)
+            ->where('is_deleted', 0)
+            ->get('early_warning')
+            ->result_array();
+        $ewsMap = array();
+        foreach ($ewsRows as $er) {
+            $ewsMap[trim($er['kode_indikator'])] = $er;
         }
-        $this->db->join("katalog_indikator k", "k.kode_indikator = e.kode_indikator AND k.is_deleted = 0", "left");
-
-        $this->db->where('e.is_deleted', 0);
-        $this->db->order_by('e.kode_indikator', 'ASC');
-        $res = $this->db->get();
 
         $results = array();
-        foreach ($res->result_array() as $row) {
-            $val = ($row['val_db'] !== null) ? (float)$row['val_db'] : (float)$row['nilai_terkini'];
-            $th = (float)$row['ambang_batas'];
-            $dir = strtolower($row['arah_risiko'] ?? 'above');
+        foreach ($curatedDefs as $code => $meta) {
+            $row = $ewsMap[$code] ?? array();
+            $computed = $this->compute_curated_ews_value($code, $kode_wil, $year);
+            $val = ($computed['value'] !== null) ? (float)$computed['value'] : (float)($row['nilai_terkini'] ?? 0);
+            $th = isset($row['ambang_batas']) ? (float)$row['ambang_batas'] : (float)$meta['default_threshold'];
+            $dir = strtolower($row['arah_risiko'] ?? $meta['default_direction']);
             if ($dir !== 'below') {
                 $dir = 'above';
             }
 
-            if ($val == $th) {
-                $statusRisiko = 'Waspada';
-            } elseif ($dir === 'below') {
-                $statusRisiko = ($val < $th) ? 'Kritis' : 'Normal';
-            } else { // 'above'
-                $statusRisiko = ($val > $th) ? 'Kritis' : 'Normal';
+            $statusRisiko = $this->evaluate_ews_status($val, $th, $dir);
+            if ($status && in_array($status, array('Normal', 'Waspada', 'Kritis')) && $statusRisiko !== $status) {
+                continue;
             }
 
             $distance = ($th == 0) ? (abs($val) * 100) : (abs($val - $th) / abs($th) * 100);
             $breached = ($dir === 'below') ? ($val <= $th) : ($val >= $th);
+            $yrVal = $computed['year'] ? (int)$computed['year'] : (($year && is_numeric($year)) ? (int)$year : null);
 
             $results[] = array(
-                'id' => (int)$row['id'],
-                'code' => $row['kode_indikator'],
-                'kode_indikator' => $row['kode_indikator'],
-                'name' => $row['nama_indikator'],
-                'nama_indikator' => $row['nama_indikator'],
+                'id' => (int)($row['id'] ?? 0),
+                'code' => $code,
+                'kode_indikator' => $code,
+                'name' => $meta['name'],
+                'nama_indikator' => $meta['name'],
+                'source' => $meta['source'],
+                'sumber_data' => $meta['source'],
                 'value' => $val,
                 'nilai_terkini' => $val,
                 'currentValue' => $val,
-                'unit' => $row['sat_db'] ?: $row['satuan'],
-                'satuan' => $row['sat_db'] ?: $row['satuan'],
-                'klaster' => !empty($row['klaster_db']) ? $row['klaster_db'] : (!empty($row['klaster_katalog']) ? $row['klaster_katalog'] : 'Umum'),
-                'year' => (int)$row['yr_db'],
-                'tahun' => (int)$row['yr_db'],
+                'unit' => $meta['unit'],
+                'satuan' => $meta['unit'],
+                'klaster' => $meta['klaster'],
+                'year' => $yrVal,
+                'tahun' => $yrVal,
                 'threshold' => $th,
                 'ambang_batas' => $th,
                 'direction' => $dir,
@@ -3170,9 +3648,9 @@ class M_economy extends CI_Model {
                 'distance' => round($distance, 2),
                 'status' => $statusRisiko,
                 'status_risiko' => $statusRisiko,
-                'kode_wilayah' => $row['kode_wilayah'] ?? $kode_wil,
-                'is_followed_up' => (int)$row['sudah_ditindaklanjuti'],
-                'sudah_ditindaklanjuti' => (int)$row['sudah_ditindaklanjuti']
+                'kode_wilayah' => $kode_wil,
+                'is_followed_up' => (int)($row['sudah_ditindaklanjuti'] ?? 0),
+                'sudah_ditindaklanjuti' => (int)($row['sudah_ditindaklanjuti'] ?? 0)
             );
         }
         return $results;
@@ -3186,16 +3664,22 @@ class M_economy extends CI_Model {
         if ($value !== null && is_numeric($value)) {
             $val = (float)$value;
         } else {
-            // Ambil nilai riil terkini yang tervalidasi dari database_ekonomi
-            $latest = $this->db->select('nilai')
-                ->where('kode_indikator', $code)
-                ->where('kode_wilayah', $kode_wil)
-                ->where('status_validasi', 'Tervalidasi')
-                ->where('is_deleted', 0)
-                ->order_by('tahun', 'DESC')
-                ->get('database_ekonomi')
-                ->row_array();
-            $val = $latest ? (float)$latest['nilai'] : ($row ? (float)$row['nilai_terkini'] : 0);
+            $curatedDefs = $this->get_curated_ews_definitions();
+            if (isset($curatedDefs[$code])) {
+                $computed = $this->compute_curated_ews_value($code, $kode_wil, null);
+                $val = ($computed['value'] !== null) ? (float)$computed['value'] : ($row ? (float)$row['nilai_terkini'] : 0);
+            } else {
+                // Ambil nilai riil terkini yang tervalidasi dari database_ekonomi
+                $latest = $this->db->select('nilai')
+                    ->where('kode_indikator', $code)
+                    ->where('kode_wilayah', $kode_wil)
+                    ->where('status_validasi', 'Tervalidasi')
+                    ->where('is_deleted', 0)
+                    ->order_by('tahun', 'DESC')
+                    ->get('database_ekonomi')
+                    ->row_array();
+                $val = $latest ? (float)$latest['nilai'] : ($row ? (float)$row['nilai_terkini'] : 0);
+            }
         }
 
         $dir = $direction ? strtolower($direction) : strtolower($row['arah_risiko'] ?? 'above');
@@ -3203,13 +3687,7 @@ class M_economy extends CI_Model {
             $dir = 'above';
         }
 
-        if ($val == $th) {
-            $st = 'Waspada';
-        } elseif ($dir === 'below') {
-            $st = ($val < $th) ? 'Kritis' : 'Normal';
-        } else {
-            $st = ($val > $th) ? 'Kritis' : 'Normal';
-        }
+        $st = $this->evaluate_ews_status($val, $th, $dir);
 
         $updateData = array(
             'ambang_batas'  => $th,
@@ -5170,13 +5648,7 @@ class M_economy extends CI_Model {
             $dir = 'above';
         }
 
-        if ($val == $th) {
-            $status_risiko = 'Waspada';
-        } elseif ($dir === 'below') {
-            $status_risiko = ($val < $th) ? 'Kritis' : 'Normal';
-        } else {
-            $status_risiko = ($val > $th) ? 'Kritis' : 'Normal';
-        }
+            $status_risiko = $this->evaluate_ews_status($val, $th, $dir);
 
         $record = array(
             'kode_indikator'        => $kode,
@@ -5220,13 +5692,7 @@ class M_economy extends CI_Model {
                 $dir = 'above';
             }
 
-            if ($val == $th) {
-                $record['status_risiko'] = 'Waspada';
-            } elseif ($dir === 'below') {
-                $record['status_risiko'] = ($val < $th) ? 'Kritis' : 'Normal';
-            } else {
-                $record['status_risiko'] = ($val > $th) ? 'Kritis' : 'Normal';
-            }
+            $record['status_risiko'] = $this->evaluate_ews_status($val, $th, $dir);
         } elseif (isset($data['status_risiko'])) {
             $record['status_risiko'] = in_array($data['status_risiko'], array('Normal', 'Waspada', 'Kritis')) ? $data['status_risiko'] : 'Normal';
         }
