@@ -325,7 +325,7 @@ class Analisis_ekonomi extends MY_Controller {
         if (!empty($customQuery)) {
             $prompt .= "5. **JAWABAN ATAS PERTANYAAN KHUSUS PENGGUNA** (Jawab secara tajam pertanyaan: \"{$customQuery}\")\n";
         }
-        $prompt .= "\nPENTING: Naskah ini adalah dokumen resmi pemerintah daerah. Jangan pernah menyebutkan kata 'Gemini', 'Google', atau 'Model AI' dalam naskah laporan. Posisikan diri Anda murni sebagai 'Sistem Intelijen Ekonomi Sidapeda' atau 'Ekonom Senior Pembangunan Daerah Kabupaten Banyuwangi'. Gunakan Bahasa Indonesia formal baku yang elegan, terstruktur, tajam, dan rujuk nilai-nilai angka dalam data secara akurat.";
+        $prompt .= "\nPENTING: Naskah ini adalah dokumen resmi pemerintah daerah. Jangan pernah menyebutkan kata 'Gemini', 'Google', atau 'Model AI' dalam naskah laporan. Posisikan diri Anda murni sebagai 'Sistem Intelijen Ekonomi Sidapeda' atau 'Ekonom Senior Pembangunan Daerah " . $namaWilayah . "'. Gunakan Bahasa Indonesia formal baku yang elegan, terstruktur, tajam, dan rujuk nilai-nilai angka dalam data secara akurat.";
 
         // Resolusi API Key secara aman (prioritas: local config -> .env -> environment variable)
         $apiKey = '';

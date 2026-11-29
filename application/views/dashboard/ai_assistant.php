@@ -266,7 +266,7 @@ $sectorList = !empty($sectors) ? $sectors : (!empty($active_sectors) ? $active_s
             <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 14px 16px;">
                 <span class="eyebrow" style="font-size: 10px; color: #64748b; font-weight: 700;">KESTABILAN HARGA (INFLASI)</span>
                 <h4 style="font-size: 18px; color: #0f2942; margin: 4px 0 6px; font-weight: 700;">2.45% – 2.90%</h4>
-                <p style="font-size: 11.5px; color: #475569; margin: 0; line-height: 1.5;">Rentang inflasi terkendali dalam sasaran TPID Kabupaten Banyuwangi (2.5 ± 1%).</p>
+                <p style="font-size: 11.5px; color: #475569; margin: 0; line-height: 1.5;">Rentang inflasi terkendali dalam sasaran TPID <?= htmlspecialchars($nama_wilayah ?? 'Daerah') ?> (2.5 ± 1%).</p>
             </div>
         </div>
     </div>
@@ -277,7 +277,7 @@ $sectorList = !empty($sectors) ? $sectors : (!empty($active_sectors) ? $active_s
         <div style="display: flex; flex-direction: column; gap: 10px;">
             <div style="background: #ffffff; border: 1px solid #e2e8f0; border-left: 3px solid #0284c7; border-radius: 8px; padding: 12px 16px;">
                 <strong style="font-size: 12.5px; color: #0f2942; display: block; margin-bottom: 2px;">Optimalisasi Sektor Basis LQ (Location Quotient > 1.0)</strong>
-                <span style="font-size: 12px; color: #475569; line-height: 1.6;">Tingkatkan hilirisasi komoditas pertanian dan perikanan dengan fasilitas pengolahan pascapanen agar nilai tambah tetap berputar di Banyuwangi.</span>
+                <span style="font-size: 12px; color: #475569; line-height: 1.6;">Tingkatkan hilirisasi komoditas unggulan daerah dengan fasilitas pengolahan pascapanen agar nilai tambah ekonomi tetap berputar di <?= htmlspecialchars(str_replace(['Kabupaten ', 'Kota '], '', $nama_wilayah ?? 'Daerah')) ?>.</span>
             </div>
             <div style="background: #ffffff; border: 1px solid #e2e8f0; border-left: 3px solid #0284c7; border-radius: 8px; padding: 12px 16px;">
                 <strong style="font-size: 12.5px; color: #0f2942; display: block; margin-bottom: 2px;">Penguatan Daya Saing Lokal (Shift Share Regional Shift)</strong>

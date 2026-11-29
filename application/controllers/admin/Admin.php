@@ -11,12 +11,13 @@ class Admin extends MY_Controller {
         $catalog = $this->M_economy->get_indicator_catalog(null, $selected_year);
         $ews = $this->M_economy->get_ews_indicators(null, $selected_year);
         $available_years = $this->M_economy->get_catalog_years();
+        $nama_wilayah = $this->M_economy->get_nama_wilayah();
 
         $data = array(
             'active_page'     => 'admin',
             'title'           => 'Dashboard Admin',
             'eyebrow'         => 'ADMINISTRATION CENTER • LOCAL STATE',
-            'subtitle'        => 'Pusat pengelolaan data dan sistem intelijen ekonomi Banyuwangi.',
+            'subtitle'        => 'Pusat pengelolaan data dan sistem intelijen ekonomi ' . htmlspecialchars($nama_wilayah) . '.',
             'records'         => $records,
             'catalog'         => $catalog,
             'ews'             => $ews,

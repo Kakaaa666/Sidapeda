@@ -398,7 +398,7 @@
                     </label>
                     <label style="grid-column: 1 / 3;">
                         Sumber Data / Walidata
-                        <input type="text" name="sumber_data" id="add-catalog-source" placeholder="Contoh: BPS Kabupaten Banyuwangi" required>
+                        <input type="text" name="sumber_data" id="add-catalog-source" placeholder="Contoh: BPS <?= htmlspecialchars($nama_wilayah ?? 'Kabupaten Banyuwangi') ?>" required>
                     </label>
                     <label style="grid-column: 1 / 3;">
                         Definisi Operasional

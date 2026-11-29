@@ -78,6 +78,12 @@ class Akun extends CI_Controller {
     }
 
     public function quick($role = 'admin') {
+        // Keamanan: Nonaktifkan auto-login shortcut pada mode production
+        if (defined('ENVIRONMENT') && ENVIRONMENT === 'production') {
+            show_404();
+            return;
+        }
+
         $passMap = array(
             'admin'      => 'admin123',
             'banyuwangi' => 'banyuwangi123',

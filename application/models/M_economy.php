@@ -13,6 +13,15 @@ class M_economy extends CI_Model {
             return $override;
         }
         $ci =& get_instance();
+        if (isset($ci->input)) {
+            $param = $ci->input->get('kode_wilayah') ?: $ci->input->get('wilayah');
+            if (!empty($param) && preg_match('/^35\.\d{2}$/', trim($param))) {
+                if (isset($ci->session)) {
+                    $ci->session->set_userdata('active_kode_wilayah', trim($param));
+                }
+                return trim($param);
+            }
+        }
         if (isset($ci->session)) {
             $user = $ci->session->userdata('user_logged');
             if (!empty($user['kode_wilayah'])) {
@@ -3040,13 +3049,13 @@ class M_economy extends CI_Model {
     }
 
     public function clean_unvalidated_from_catalog($kode_wilayah = null) {
-        $kode_wil = $this->db->escape($this->get_active_kode_wilayah($kode_wilayah));
+        $kode_wil = $this->get_active_kode_wilayah($kode_wilayah);
         // Hanya bersihkan entri katalog aktif yang berasal dari database_ekonomi tetapi sudah tidak ada rekaman Tervalidasi aktif
-        $this->db->query("DELETE FROM katalog_indikator WHERE kode_wilayah = {$kode_wil} AND is_deleted = 0 AND kode_indikator IN (
-            SELECT DISTINCT kode_indikator FROM database_ekonomi WHERE kode_wilayah = {$kode_wil}
+        $this->db->query("DELETE FROM katalog_indikator WHERE kode_wilayah = ? AND is_deleted = 0 AND kode_indikator IN (
+            SELECT DISTINCT kode_indikator FROM database_ekonomi WHERE kode_wilayah = ?
         ) AND kode_indikator NOT IN (
-            SELECT DISTINCT kode_indikator FROM database_ekonomi WHERE kode_wilayah = {$kode_wil} AND status_validasi = 'Tervalidasi' AND is_deleted = 0
-        )");
+            SELECT DISTINCT kode_indikator FROM database_ekonomi WHERE kode_wilayah = ? AND status_validasi = 'Tervalidasi' AND is_deleted = 0
+        )", array($kode_wil, $kode_wil, $kode_wil));
     }
 
     public function sync_all_validated_to_catalog($kode_wilayah = null) {
@@ -3256,11 +3265,11 @@ class M_economy extends CI_Model {
     }
 
     public function clean_unvalidated_from_ews($kode_wilayah = null) {
-        $kode_wil = $this->db->escape($this->get_active_kode_wilayah($kode_wilayah));
+        $kode_wil = $this->get_active_kode_wilayah($kode_wilayah);
         // Hapus dari early_warning jika indikator tidak memiliki rekaman aktif Tervalidasi di database_ekonomi
-        $this->db->query("DELETE FROM early_warning WHERE kode_wilayah = {$kode_wil} AND kode_indikator NOT IN (
-            SELECT DISTINCT kode_indikator FROM database_ekonomi WHERE kode_wilayah = {$kode_wil} AND status_validasi = 'Tervalidasi' AND is_deleted = 0
-        )");
+        $this->db->query("DELETE FROM early_warning WHERE kode_wilayah = ? AND kode_indikator NOT IN (
+            SELECT DISTINCT kode_indikator FROM database_ekonomi WHERE kode_wilayah = ? AND status_validasi = 'Tervalidasi' AND is_deleted = 0
+        )", array($kode_wil, $kode_wil));
     }
 
     public function sync_all_validated_to_ews($kode_wilayah = null) {
@@ -4562,26 +4571,19 @@ class M_economy extends CI_Model {
         // ====================================================================
         // 0: PERTUMBUHAN EKONOMI (EKO-005, EKO-006, EKO-007)
         // ====================================================================
-        $qSectors = $this->db->query("
+        $sqlSectors = "
             SELECT d.kode_indikator, d.nama_indikator, d.nilai as growth, s.nilai as share
             FROM database_ekonomi d
             LEFT JOIN database_ekonomi s ON s.kode_indikator = REPLACE(d.kode_indikator, 'EKO-006', 'EKO-007') 
                 AND s.tahun = d.tahun AND s.kode_wilayah = d.kode_wilayah AND s.is_deleted = 0
-            WHERE (d.kode_wilayah = '{$kode}' OR d.wilayah LIKE '%{$shortRegionName}%') 
-            AND d.kode_indikator LIKE 'EKO-006.%' AND d.tahun = {$yr0} AND d.is_deleted = 0
+            WHERE (d.kode_wilayah = ? OR d.wilayah LIKE ?) 
+            AND d.kode_indikator LIKE 'EKO-006.%' AND d.tahun = ? AND d.is_deleted = 0
             ORDER BY d.nilai DESC
-        ");
+        ";
+        $qSectors = $this->db->query($sqlSectors, array($kode, '%' . $shortRegionName . '%', (int)$yr0));
         $secRows = $qSectors->result_array();
         if (empty($secRows)) {
-            $qSectors = $this->db->query("
-                SELECT d.kode_indikator, d.nama_indikator, d.nilai as growth, s.nilai as share
-                FROM database_ekonomi d
-                LEFT JOIN database_ekonomi s ON s.kode_indikator = REPLACE(d.kode_indikator, 'EKO-006', 'EKO-007') 
-                    AND s.tahun = d.tahun AND s.kode_wilayah = d.kode_wilayah AND s.is_deleted = 0
-                WHERE (d.kode_wilayah = '{$kode}' OR d.wilayah LIKE '%{$shortRegionName}%') 
-                AND d.kode_indikator LIKE 'EKO-006.%' AND d.tahun = 2024 AND d.is_deleted = 0
-                ORDER BY d.nilai DESC
-            ");
+            $qSectors = $this->db->query($sqlSectors, array($kode, '%' . $shortRegionName . '%', 2024));
             $secRows = $qSectors->result_array();
         }
         $gComponents = [];
@@ -4612,15 +4614,18 @@ class M_economy extends CI_Model {
         }
 
         // Heatmap 5 tahun pertumbuhan sektoral
-        $heatYears0 = range(max(2016, $yr0 - 4), $yr0);
-        $heatYears0Str = implode(',', $heatYears0);
-        $qHeat0 = $this->db->query("
-            SELECT kode_indikator, nama_indikator, tahun, nilai 
-            FROM database_ekonomi 
-            WHERE (kode_wilayah = '{$kode}' OR wilayah LIKE '%{$shortRegionName}%') 
-            AND kode_indikator LIKE 'EKO-006.%' AND tahun IN ({$heatYears0Str}) AND is_deleted = 0
-            ORDER BY kode_indikator, tahun
-        ");
+        $heatYears0 = range(max(2016, (int)$yr0 - 4), (int)$yr0);
+        $qHeat0 = $this->db->select('kode_indikator, nama_indikator, tahun, nilai')
+            ->group_start()
+                ->where('kode_wilayah', $kode)
+                ->or_like('wilayah', $shortRegionName)
+            ->group_end()
+            ->like('kode_indikator', 'EKO-006.', 'after')
+            ->where_in('tahun', $heatYears0)
+            ->where('is_deleted', 0)
+            ->order_by('kode_indikator', 'ASC')
+            ->order_by('tahun', 'ASC')
+            ->get('database_ekonomi');
         $heatMap0 = [];
         foreach ($qHeat0->result_array() as $hr) {
             $sName = str_ireplace('Pertumbuhan PDRB menurut lapangan usaha: ', '', $hr['nama_indikator']);

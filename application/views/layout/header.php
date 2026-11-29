@@ -87,58 +87,139 @@
             
             <?php if (!empty($is_admin)): ?>
                 <?php
-                $adminNav = array(
-                    array('admin', 'Dashboard Admin', '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>', 'admin'),
-                    array('database', 'Database Ekonomi', '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v7c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12v7c0 1.7 3.6 3 8 3s8-1.3 8-3v-7"/>', 'database'),
-                    array('input', 'Import Data', '<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>', 'input'),
-                    array('validation', 'Validasi Data', '<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>', 'validation'),
-                    array('catalog', 'Katalog Indikator', '<path d="M6 2h9l5 5v15H6V2Z"/><path d="M14 2v6h6M9 13h8M9 17h8"/>', 'catalog'),
-                    array('ews_admin', 'Manajemen EWS', '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="M12 8v5M12 17h.01"/>', 'ews_admin'),
-                    array('forecast_admin', 'Konfigurasi Proyeksi', '<path d="M3 17 9 11l4 4 8-9"/><path d="M15 6h6v6"/>', 'forecast_admin'),
-                    array('users', 'Pengguna & Level', '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>', 'users')
-                );
+                $uLevel = (int)($user['level'] ?? 1);
                 $allowedMenusByLevel = array(
                     1 => array('admin', 'database', 'input', 'validation', 'catalog', 'ews_admin', 'forecast_admin', 'users'),
                     2 => array('admin', 'database', 'validation', 'catalog', 'ews_admin', 'forecast_admin'),
                     3 => array('admin', 'database', 'input', 'validation', 'catalog'),
                     4 => array('admin', 'database', 'validation', 'catalog', 'ews_admin')
                 );
-                $uLevel = (int)($user['level'] ?? 1);
                 $allowedList = $allowedMenusByLevel[$uLevel] ?? $allowedMenusByLevel[1];
+                ?>
 
-                foreach ($adminNav as $item):
-                    // Saring menu sesuai hierarki hak akses peran pengguna
-                    if (!in_array($item[0], $allowedList)) {
-                        continue;
-                    }
-                    $isActive = ($active_page === $item[3]);
-                ?>
-                    <a href="<?= site_url($item[0]) ?>" class="nav-item <?= $isActive ? 'active' : '' ?>" title="<?= htmlspecialchars($item[1]) ?>">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><?= $item[2] ?></svg>
-                        <span><?= $item[1] ?></span>
-                        <?= $isActive ? '<i></i>' : '' ?>
+                <!-- Dashboard Admin -->
+                <?php if (in_array('admin', $allowedList)): ?>
+                    <a href="<?= site_url('admin') ?>" class="nav-item <?= ($active_page === 'admin') ? 'active' : '' ?>" title="Dashboard Admin">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+                        <span>Dashboard Admin</span>
                     </a>
-                <?php endforeach; ?>
+                <?php endif; ?>
+
+                <!-- Database Ekonomi with Submenu (Import Data & Validasi Data) -->
+                <?php if (in_array('database', $allowedList)): ?>
+                    <?php 
+                    $isDbGroup = in_array($active_page, array('database', 'input', 'validation'));
+                    $hasDbSubmenus = in_array('input', $allowedList) || in_array('validation', $allowedList);
+                    ?>
+                    <div class="nav-group <?= $isDbGroup ? 'has-active' : '' ?>">
+                        <a href="<?= site_url('database') ?>" class="nav-item <?= ($active_page === 'database') ? 'active' : '' ?>" title="Database Ekonomi">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v7c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12v7c0 1.7 3.6 3 8 3s8-1.3 8-3v-7"/></svg>
+                            <span>Database Ekonomi</span>
+                            <?php if ($hasDbSubmenus): ?>
+                                <svg class="nav-arrow" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>
+                            <?php endif; ?>
+                        </a>
+                        <?php if ($hasDbSubmenus): ?>
+                            <div class="nav-submenu">
+                                <?php if (in_array('input', $allowedList)): ?>
+                                    <a href="<?= site_url('input') ?>" class="nav-sub-item <?= ($active_page === 'input') ? 'active' : '' ?>" title="Import Data CSV">
+                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg>
+                                        <span>Import Data CSV</span>
+                                    </a>
+                                <?php endif; ?>
+                                <?php if (in_array('validation', $allowedList)): ?>
+                                    <a href="<?= site_url('validation') ?>" class="nav-sub-item <?= ($active_page === 'validation') ? 'active' : '' ?>" title="Validasi Data">
+                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>
+                                        <span>Validasi Data</span>
+                                    </a>
+                                <?php endif; ?>
+                            </div>
+                        <?php endif; ?>
+                    </div>
+                <?php endif; ?>
+
+                <!-- Katalog Indikator -->
+                <?php if (in_array('catalog', $allowedList)): ?>
+                    <a href="<?= site_url('catalog') ?>" class="nav-item <?= ($active_page === 'catalog') ? 'active' : '' ?>" title="Katalog Indikator">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h9l5 5v15H6V2Z"/><path d="M14 2v6h6M9 13h8M9 17h8"/></svg>
+                        <span>Katalog Indikator</span>
+                    </a>
+                <?php endif; ?>
+
+                <!-- Manajemen EWS -->
+                <?php if (in_array('ews_admin', $allowedList)): ?>
+                    <a href="<?= site_url('ews_admin') ?>" class="nav-item <?= ($active_page === 'ews_admin') ? 'active' : '' ?>" title="Manajemen EWS">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="M12 8v5M12 17h.01"/></svg>
+                        <span>Manajemen EWS</span>
+                    </a>
+                <?php endif; ?>
+
+                <!-- Konfigurasi Proyeksi -->
+                <?php if (in_array('forecast_admin', $allowedList)): ?>
+                    <a href="<?= site_url('forecast_admin') ?>" class="nav-item <?= ($active_page === 'forecast_admin') ? 'active' : '' ?>" title="Konfigurasi Proyeksi">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17 9 11l4 4 8-9"/><path d="M15 6h6v6"/></svg>
+                        <span>Konfigurasi Proyeksi</span>
+                    </a>
+                <?php endif; ?>
+
+                <!-- Pengguna & Level -->
+                <?php if (in_array('users', $allowedList)): ?>
+                    <a href="<?= site_url('users') ?>" class="nav-item <?= ($active_page === 'users') ? 'active' : '' ?>" title="Pengguna & Level">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                        <span>Pengguna & Level</span>
+                    </a>
+                <?php endif; ?>
+
             <?php else: ?>
+                <!-- PUBLIC MENUS -->
+                <a href="<?= site_url('beranda') ?>" class="nav-item <?= ($active_page === 'beranda') ? 'active' : '' ?>" title="Beranda">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+                    <span>Beranda</span>
+                </a>
+
+                <!-- Analisis Ekonomi with Submenu (Perbandingan Daerah) -->
                 <?php
-                $publicNav = array(
-                    array('beranda', 'Beranda', '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>', 'beranda'),
-                    array('analisis_ekonomi', 'Analisis Ekonomi', '<path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/>', 'analisis_ekonomi'),
-                    array('peta_ekonomi', 'Peta Ekonomi', '<path d="m3 6 5-3 8 3 5-3v15l-5 3-8-3-5 3V6Z"/><path d="M8 3v15M16 6v15"/>', 'peta_ekonomi'),
-                    array('prospek_ekonomi', 'Prospek Ekonomi', '<path d="M3 17 9 11l4 4 8-9"/><path d="M15 6h6v6"/>', 'prospek_ekonomi'),
-                    array('early_warning', 'Early Warning', '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="M12 8v5M12 17h.01"/>', 'early_warning'),
-                    array('economic_insight', 'Economic Insight', '<path d="M9 18h6M10 22h4M8.5 15a7 7 0 1 1 7 0c-.9.7-1.3 1.5-1.5 2h-4c-.2-.5-.6-1.3-1.5-2Z"/>', 'economic_insight'),
-                    array('laporan_ekonomi', 'Laporan Ekonomi', '<path d="M6 2h9l5 5v15H6V2Z"/><path d="M14 2v6h6M9 13h8M9 17h8"/>', 'laporan_ekonomi')
-                );
-                foreach ($publicNav as $item):
-                    $isActive = ($active_page === $item[3] || ($item[3] === 'analisis_ekonomi' && ($active_page === 'perbandingan_daerah' || $this->uri->segment(1) === 'perbandingan_daerah')));
+                $isPerbandinganActive = ($active_page === 'perbandingan_daerah' || $this->uri->segment(1) === 'perbandingan_daerah');
+                $isAnalisisGroupActive = ($active_page === 'analisis_ekonomi' || $isPerbandinganActive);
                 ?>
-                    <a href="<?= site_url($item[0]) ?>" class="nav-item <?= $isActive ? 'active' : '' ?>" title="<?= htmlspecialchars($item[1]) ?>">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><?= $item[2] ?></svg>
-                        <span><?= $item[1] ?></span>
-                        <?= $isActive ? '<i></i>' : '' ?>
+                <div class="nav-group <?= $isAnalisisGroupActive ? 'has-active' : '' ?>">
+                    <a href="<?= site_url('analisis_ekonomi') ?>" class="nav-item <?= ($active_page === 'analisis_ekonomi' && !$isPerbandinganActive) ? 'active' : '' ?>" title="Analisis Ekonomi">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg>
+                        <span>Analisis Ekonomi</span>
+                        <svg class="nav-arrow" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>
                     </a>
-                <?php endforeach; ?>
+                    <div class="nav-submenu">
+                        <a href="<?= site_url('perbandingan_daerah') ?>" class="nav-sub-item <?= $isPerbandinganActive ? 'active' : '' ?>" title="Perbandingan Antar Daerah">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+                            <span>Perbandingan Daerah</span>
+                        </a>
+                    </div>
+                </div>
+
+                <a href="<?= site_url('peta_ekonomi') ?>" class="nav-item <?= ($active_page === 'peta_ekonomi') ? 'active' : '' ?>" title="Peta Ekonomi">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 6 5-3 8 3 5-3v15l-5 3-8-3-5 3V6Z"/><path d="M8 3v15M16 6v15"/></svg>
+                    <span>Peta Ekonomi</span>
+                </a>
+
+                <a href="<?= site_url('prospek_ekonomi') ?>" class="nav-item <?= ($active_page === 'prospek_ekonomi') ? 'active' : '' ?>" title="Prospek Ekonomi">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17 9 11l4 4 8-9"/><path d="M15 6h6v6"/></svg>
+                    <span>Prospek Ekonomi</span>
+                </a>
+
+                <a href="<?= site_url('early_warning') ?>" class="nav-item <?= ($active_page === 'early_warning') ? 'active' : '' ?>" title="Early Warning">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="M12 8v5M12 17h.01"/></svg>
+                    <span>Early Warning</span>
+                </a>
+
+                <a href="<?= site_url('economic_insight') ?>" class="nav-item <?= ($active_page === 'economic_insight') ? 'active' : '' ?>" title="Economic Insight">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 22h4M8.5 15a7 7 0 1 1 7 0c-.9.7-1.3 1.5-1.5 2h-4c-.2-.5-.6-1.3-1.5-2Z"/></svg>
+                    <span>Economic Insight</span>
+                </a>
+
+                <a href="<?= site_url('laporan_ekonomi') ?>" class="nav-item <?= ($active_page === 'laporan_ekonomi') ? 'active' : '' ?>" title="Laporan Ekonomi">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h9l5 5v15H6V2Z"/><path d="M14 2v6h6M9 13h8M9 17h8"/></svg>
+                    <span>Laporan Ekonomi</span>
+                </a>
             <?php endif; ?>
 
             <!-- TOMBOL AKUN / LOGOUT -->

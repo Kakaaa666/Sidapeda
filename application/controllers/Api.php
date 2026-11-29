@@ -5,8 +5,33 @@ class Api extends CI_Controller {
 
     public function __construct() {
         parent::__construct();
+
+        // Defense-in-depth: Security Headers
+        if (!headers_sent()) {
+            header('X-Content-Type-Options: nosniff');
+            header('X-Frame-Options: SAMEORIGIN');
+            header('X-XSS-Protection: 1; mode=block');
+            header('Referrer-Policy: strict-origin-when-cross-origin');
+        }
+
         $this->load->model('M_economy');
         $this->load->model('M_auth');
+    }
+
+    private function require_auth($allowed_levels = array(1)) {
+        $user = $this->session->userdata('user_logged') ?: $this->session->userdata('user');
+        if (empty($user) || empty($user['id'])) {
+            $this->json_response(array('status' => 'error', 'message' => 'Autentikasi diperlukan. Silakan masuk terlebih dahulu.'), 401);
+            return false;
+        }
+
+        $level = (int)($user['level'] ?? 3);
+        if (!empty($allowed_levels) && !in_array($level, $allowed_levels)) {
+            $this->json_response(array('status' => 'error', 'message' => 'Akses ditolak: Anda tidak memiliki wewenang untuk tindakan ini.'), 403);
+            return false;
+        }
+
+        return $user;
     }
 
     private function json_response($data, $status = 200) {
@@ -41,6 +66,9 @@ class Api extends CI_Controller {
     }
 
     public function update_threshold() {
+        $user = $this->require_auth(array(1, 2));
+        if (!$user) return;
+
         $code = $this->input->post('code');
         $threshold = $this->input->post('threshold');
         $direction = $this->input->post('direction');
@@ -64,6 +92,9 @@ class Api extends CI_Controller {
     }
 
     public function toggle_followup() {
+        $user = $this->require_auth(array(1, 2, 4));
+        if (!$user) return;
+
         $code = $this->input->post('code');
         if (!$code) {
             $this->json_response(array('status' => 'error', 'message' => 'Kode diperlukan.'), 400);
@@ -75,6 +106,9 @@ class Api extends CI_Controller {
     }
 
     public function add_record() {
+        $user = $this->require_auth(array(1, 3));
+        if (!$user) return;
+
         $active_kw = $this->M_economy->get_active_kode_wilayah();
         $code = trim($this->input->post('code'));
         $indicator = trim($this->input->post('indicator'));
@@ -116,16 +150,13 @@ class Api extends CI_Controller {
     }
 
     public function update_status() {
+        $user = $this->require_auth(array(1, 2));
+        if (!$user) return;
+
         $code = $this->input->post('code');
         $year = (int)$this->input->post('year');
         $status = $this->input->post('status');
         $notes = $this->input->post('notes');
-
-        $user = $this->session->userdata('user_logged') ?: $this->session->userdata('user');
-        if (!empty($user) && !in_array((int)($user['level'] ?? 1), array(1, 2))) {
-            $this->json_response(array('status' => 'error', 'message' => 'Hanya Akun Level 1 (Administrator) dan Level 2 (Analis) yang memiliki wewenang memvalidasi data.'), 403);
-            return;
-        }
 
         if (!in_array($status, array('Tervalidasi', 'Perlu review', 'Belum lengkap', 'Ditolak'))) {
             $this->json_response(array('status' => 'error', 'message' => 'Status tidak valid.'), 400);
@@ -139,15 +170,12 @@ class Api extends CI_Controller {
     }
 
     public function update_series_status() {
+        $user = $this->require_auth(array(1, 2));
+        if (!$user) return;
+
         $code = $this->input->post('code');
         $status = $this->input->post('status') ?: 'Tervalidasi';
         $notes = $this->input->post('notes');
-
-        $user = $this->session->userdata('user_logged') ?: $this->session->userdata('user');
-        if (!empty($user) && !in_array((int)($user['level'] ?? 1), array(1, 2))) {
-            $this->json_response(array('status' => 'error', 'message' => 'Hanya Akun Level 1 (Administrator) dan Level 2 (Analis) yang memiliki wewenang memvalidasi data.'), 403);
-            return;
-        }
 
         if (!in_array($status, array('Tervalidasi', 'Perlu review', 'Belum lengkap', 'Ditolak'))) {
             $this->json_response(array('status' => 'error', 'message' => 'Status tidak valid.'), 400);
@@ -161,11 +189,8 @@ class Api extends CI_Controller {
     }
 
     public function import_csv() {
-        $user = $this->session->userdata('user_logged') ?: $this->session->userdata('user');
-        if (!empty($user) && !in_array((int)($user['level'] ?? 1), array(1, 3))) {
-            $this->json_response(array('status' => 'error', 'message' => 'Fitur Import Data diperuntukkan bagi Operator Data dan Administrator.'), 403);
-            return;
-        }
+        $user = $this->require_auth(array(1, 3));
+        if (!$user) return;
 
         // Accepts JSON payload of preview rows or raw CSV
         $rows = json_decode($this->input->raw_input_stream, true);
@@ -219,6 +244,9 @@ class Api extends CI_Controller {
     }
 
     public function update_user() {
+        $user = $this->require_auth(array(1)); // Khusus Level 1 Administrator
+        if (!$user) return;
+
         $id = (int)$this->input->post('id');
         $role = $this->input->post('role');
         $level = $this->input->post('level') ?: $role;
@@ -245,6 +273,9 @@ class Api extends CI_Controller {
     }
 
     public function update_record($id = null) {
+        $user = $this->require_auth(array(1, 2, 3));
+        if (!$user) return;
+
         $id = (int)($id ?: $this->input->post('id'));
         if (!$id) {
             $this->json_response(array('status' => 'error', 'message' => 'ID data wajib diisi.'), 400);
@@ -262,6 +293,9 @@ class Api extends CI_Controller {
 
     public function delete_record($id = null) {
         // Soft delete endpoint
+        $user = $this->require_auth(array(1, 3));
+        if (!$user) return;
+
         $id = (int)($id ?: $this->input->post('id'));
         if (!$id) {
             $this->json_response(array('status' => 'error', 'message' => 'ID data wajib diisi.'), 400);
@@ -277,6 +311,9 @@ class Api extends CI_Controller {
     }
 
     public function restore_record($id = null) {
+        $user = $this->require_auth(array(1, 3));
+        if (!$user) return;
+
         $id = (int)($id ?: $this->input->post('id'));
         if (!$id) {
             $this->json_response(array('status' => 'error', 'message' => 'ID data wajib diisi.'), 400);
@@ -292,6 +329,9 @@ class Api extends CI_Controller {
     }
 
     public function hard_delete_record($id = null) {
+        $user = $this->require_auth(array(1)); // Khusus Level 1 Administrator
+        if (!$user) return;
+
         $id = (int)($id ?: $this->input->post('id'));
         if (!$id) {
             $this->json_response(array('status' => 'error', 'message' => 'ID data wajib diisi.'), 400);
@@ -318,6 +358,9 @@ class Api extends CI_Controller {
     }
 
     public function add_regional() {
+        $user = $this->require_auth(array(1)); // Khusus Level 1 Administrator
+        if (!$user) return;
+
         $data = $this->input->post(null, true);
         $ok = $this->M_economy->add_regional($data);
         if ($ok) {
@@ -328,6 +371,9 @@ class Api extends CI_Controller {
     }
 
     public function update_regional($id = null) {
+        $user = $this->require_auth(array(1)); // Khusus Level 1 Administrator
+        if (!$user) return;
+
         $id = (int)($id ?: $this->input->post('id'));
         $data = $this->input->post(null, true);
         $ok = $this->M_economy->update_regional($id, $data);
@@ -340,6 +386,9 @@ class Api extends CI_Controller {
 
     public function delete_regional($id = null) {
         // Soft delete regional
+        $user = $this->require_auth(array(1)); // Khusus Level 1 Administrator
+        if (!$user) return;
+
         $id = (int)($id ?: $this->input->post('id'));
         $ok = $this->M_economy->soft_delete_regional($id);
         if ($ok) {
@@ -350,6 +399,9 @@ class Api extends CI_Controller {
     }
 
     public function restore_regional($id = null) {
+        $user = $this->require_auth(array(1)); // Khusus Level 1 Administrator
+        if (!$user) return;
+
         $id = (int)($id ?: $this->input->post('id'));
         $ok = $this->M_economy->restore_regional($id);
         if ($ok) {
@@ -360,6 +412,9 @@ class Api extends CI_Controller {
     }
 
     public function hard_delete_regional($id = null) {
+        $user = $this->require_auth(array(1)); // Khusus Level 1 Administrator
+        if (!$user) return;
+
         $id = (int)($id ?: $this->input->post('id'));
         $ok = $this->M_economy->hard_delete_regional($id);
         if ($ok) {

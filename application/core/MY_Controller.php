@@ -5,6 +5,15 @@ class MY_Controller extends CI_Controller {
 
     public function __construct() {
         parent::__construct();
+
+        // Security Headers (Defense in Depth)
+        if (!headers_sent()) {
+            header('X-Content-Type-Options: nosniff');
+            header('X-Frame-Options: SAMEORIGIN');
+            header('X-XSS-Protection: 1; mode=block');
+            header('Referrer-Policy: strict-origin-when-cross-origin');
+        }
+
         $this->load->model('M_economy');
         $this->load->model('M_auth');
 

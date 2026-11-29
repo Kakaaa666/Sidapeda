@@ -274,7 +274,7 @@
 
     <div class="map-data-note">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="M12 8v5M12 17h.01"/></svg>
-        <p><strong>Sumber Data & Geospatial Intelligence:</strong> Peta ekonomi mengintegrasikan OpenStreetMap Tile API dengan batasan geografis latitude & longitude resmi BIG / Kemendagri untuk 38 Kabupaten/Kota di Jawa Timur serta titik koordinat kecamatan di Kabupaten Banyuwangi. Data indikator diperbarui secara riil dari basis data sistem.</p>
+        <p><strong>Sumber Data & Geospatial Intelligence:</strong> Peta ekonomi mengintegrasikan OpenStreetMap Tile API dengan batasan geografis latitude & longitude resmi BIG / Kemendagri untuk 38 Kabupaten/Kota di Jawa Timur serta titik koordinat kecamatan di <?= htmlspecialchars($nama_wilayah ?? 'Kabupaten Banyuwangi') ?>. Data indikator diperbarui secara riil dari basis data sistem.</p>
     </div>
 
     <!-- GRAFIK KOMPARASI SPASIAL -->

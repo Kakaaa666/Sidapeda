@@ -33,14 +33,29 @@ a { color: inherit; text-decoration: none; }
 .region-chip strong { display:block; font-size:12.5px; font-weight:600; color:#ffffff; margin-top:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .region-chip svg { color:#64748b; flex-shrink:0; }
 .sidebar nav { padding: 6px 12px 16px; flex:1; overflow-y:auto; }
-.nav-label { font-size:11px; font-weight:700; color:#7b92ad; letter-spacing:.08em; text-transform:uppercase; padding:14px 12px 6px; display:block; }
-.nav-item { width:100%; height:42px; border:0; background:transparent; color:#cbd5e1; border-radius:8px; display:flex; align-items:center; gap:12px; padding:0 12px; margin:3px 0; font-size:13.5px; font-weight:500; text-align:left; position:relative; text-decoration:none; transition:all 0.18s cubic-bezier(0.4, 0, 0.2, 1); box-sizing:border-box; }
+.nav-label { font-size:11px; font-weight:700; color:#7b92ad; letter-spacing:.08em; text-transform:uppercase; padding:12px 12px 6px; display:block; }
+.nav-group { display: flex; flex-direction: column; margin: 2px 0; }
+.nav-item { width:100%; height:39px; border:0; background:transparent; color:#cbd5e1; border-radius:8px; display:flex; align-items:center; gap:11px; padding:0 12px; margin:2px 0; font-size:13px; font-weight:500; text-align:left; position:relative; text-decoration:none; transition:all 0.18s cubic-bezier(0.4, 0, 0.2, 1); box-sizing:border-box; }
 .nav-item svg { width:18px; height:18px; stroke-width:1.8px; flex-shrink:0; color:#94a3b8; transition:color 0.18s ease, transform 0.18s ease; }
+.nav-item span { flex: 1; font-size: 13px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: -0.01em; }
+.nav-item .nav-arrow { width: 12px; height: 12px; stroke-width: 2px; color: #64748b; flex-shrink: 0; margin-left: auto; transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1), color 0.18s ease; }
+.nav-group.has-active .nav-arrow { transform: rotate(90deg); color: #38bdf8; }
 .nav-item:hover { background:rgba(255,255,255,.08); color:#fff; }
 .nav-item:hover svg { color:#38bdf8; transform:translateX(2px); }
-.nav-item.active { color:white; font-weight:600; background:linear-gradient(90deg, rgba(37,99,235,.35) 0%, rgba(37,99,235,.10) 100%); border-left: 3px solid #38bdf8; padding-left: 10px; }
+.nav-item:hover .nav-arrow { color: #ffffff; }
+.nav-item.active { color:white; font-weight:600; background:linear-gradient(90deg, rgba(37,99,235,.35) 0%, rgba(37,99,235,.10) 100%); border-left: 3px solid #38bdf8; padding-left: 9px; }
 .nav-item.active svg { color:#38bdf8; }
 .nav-item i { display:none; }
+
+/* Sub-Menu Styling (Proportional & Elegantly Aligned) */
+.nav-submenu { margin: 2px 0 4px 20px; padding: 2px 0 2px 8px; border-left: 1.5px solid rgba(255, 255, 255, 0.12); display: flex; flex-direction: column; gap: 2px; box-sizing: border-box; }
+.nav-sub-item { height: 32px; display: flex; align-items: center; gap: 9px; padding: 0 10px; font-size: 12px; font-weight: 500; color: #94a3b8; border-radius: 6px; text-decoration: none; transition: all 0.15s ease; box-sizing: border-box; }
+.nav-sub-item svg { width: 14px; height: 14px; stroke-width: 1.8px; flex-shrink: 0; color: #64748b; transition: color 0.15s ease, transform 0.15s ease; }
+.nav-sub-item span { font-size: 12px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nav-sub-item:hover { background: rgba(255, 255, 255, 0.06); color: #ffffff; }
+.nav-sub-item:hover svg { color: #38bdf8; transform: translateX(2px); }
+.nav-sub-item.active { color: #38bdf8; font-weight: 600; background: rgba(56, 189, 248, 0.12); }
+.nav-sub-item.active svg { color: #38bdf8; }
 .sidebar-auth-group { margin-top: 18px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,0.08); }
 .nav-switch-item { color: #60a5fa !important; background: rgba(37, 99, 235, 0.12) !important; border: 1px solid rgba(59, 130, 246, 0.3) !important; border-radius: 8px !important; margin-bottom: 8px !important; font-weight: 600 !important; }
 .nav-switch-item svg { color: #60a5fa !important; }
@@ -76,6 +91,8 @@ body.sidebar-collapsed .btn-sidebar-toggle { background:#eff6ff; color:var(--blu
   body.sidebar-collapsed .region-chip>svg,
   body.sidebar-collapsed .nav-label,
   body.sidebar-collapsed .nav-item span,
+  body.sidebar-collapsed .nav-arrow,
+  body.sidebar-collapsed .nav-submenu,
   body.sidebar-collapsed .sidebar-bottom .data-status div,
   body.sidebar-collapsed .sidebar-bottom p{display:none!important;}
   body.sidebar-collapsed .region-chip{margin:12px auto!important;padding:4px 0!important;justify-content:center!important;width:44px!important;height:44px!important;}
