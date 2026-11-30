@@ -6,6 +6,7 @@ class M_economy extends CI_Model {
     public function __construct() {
         parent::__construct();
         $this->load->database();
+        $this->load->model('M_analysis');
     }
 
     public function get_active_kode_wilayah($override = null) {
@@ -33,6 +34,53 @@ class M_economy extends CI_Model {
             }
         }
         return '35.10'; // Default Banyuwangi
+    }
+
+    // =========================================================================
+    // AUDIT TRAIL / LOG AKTIVITAS (Fase 1)
+    // =========================================================================
+    public function log_activity($modul, $aksi, $deskripsi = '', $data_terdampak = null) {
+        try {
+            $ci =& get_instance();
+            $user = null;
+            if (isset($ci->session)) {
+                $user = $ci->session->userdata('user_logged') ?: $ci->session->userdata('user');
+            }
+            $username = $user['username'] ?? $user['nama_pengguna'] ?? 'system';
+            $peran = $user['peran'] ?? 'System';
+            $level = (int)($user['level'] ?? 3);
+            $kode_wilayah = $user['kode_wilayah'] ?? $this->get_active_kode_wilayah();
+            $ip = isset($ci->input) ? $ci->input->ip_address() : '127.0.0.1';
+            $ua = isset($ci->input) ? substr((string)$ci->input->user_agent(), 0, 250) : '';
+
+            $payload = is_array($data_terdampak) ? json_encode($data_terdampak, JSON_UNESCAPED_UNICODE) : (string)$data_terdampak;
+
+            $this->db->insert('log_aktivitas', array(
+                'nama_pengguna'  => $username,
+                'peran'          => $peran,
+                'level'          => $level,
+                'kode_wilayah'   => $kode_wilayah,
+                'modul'          => $modul,
+                'aksi'           => $aksi,
+                'deskripsi'      => $deskripsi,
+                'data_terdampak' => $payload,
+                'alamat_ip'      => $ip,
+                'user_agent'     => $ua,
+                'waktu'          => date('Y-m-d H:i:s')
+            ));
+            return true;
+        } catch (Exception $e) {
+            log_message('error', 'Audit trail failure: ' . $e->getMessage());
+            return false;
+        }
+    }
+
+    public function get_recent_activities($limit = 15, $kode_wilayah = null) {
+        $this->db->select('*')->order_by('waktu', 'DESC')->limit($limit);
+        if ($kode_wilayah) {
+            $this->db->where('kode_wilayah', $kode_wilayah);
+        }
+        return $this->db->get('log_aktivitas')->result_array();
     }
 
     private static $nama_wilayah_cache = [];
@@ -1132,6 +1180,7 @@ class M_economy extends CI_Model {
         }
         $res = $this->db->insert('database_ekonomi', $record);
         if ($res) {
+            $this->log_activity('Database', 'Create', "Menambahkan indikator {$record['kode_indikator']} tahun {$record['tahun']}", $record);
             // Sinkronkan ke early_warning jika kode indikator ada di tabel EWS
             $ewsMatch = $this->db->where('kode_indikator', $record['kode_indikator'])->where('kode_wilayah', $record['kode_wilayah'])->get('early_warning')->row_array();
             if ($ewsMatch) {
@@ -1198,6 +1247,9 @@ class M_economy extends CI_Model {
 
         $this->db->where('id', (int)$id);
         $res = $this->db->update('database_ekonomi', $record);
+        if ($res) {
+            $this->log_activity('Database', 'Update', "Memperbarui indikator ID #{$id}", $record);
+        }
 
         if ($res && isset($record['definisi_operasional']) && $record['definisi_operasional'] !== '' && $existing) {
             $rowCode = $existing['kode_indikator'];
@@ -1236,6 +1288,9 @@ class M_economy extends CI_Model {
             'is_deleted' => 1,
             'deleted_at' => date('Y-m-d H:i:s')
         ));
+        if ($res) {
+            $this->log_activity('Database', 'Soft Delete', "Memindahkan indikator ID #{$id} ke tempat sampah", $existing);
+        }
         if ($existing && !empty($existing['kode_indikator'])) {
             $hasValid = $this->db
                 ->where('kode_indikator', $existing['kode_indikator'])
@@ -1257,6 +1312,9 @@ class M_economy extends CI_Model {
             'deleted_at' => null
         ));
         $existing = $this->db->where('id', (int)$id)->get('database_ekonomi')->row_array();
+        if ($res) {
+            $this->log_activity('Database', 'Restore', "Memulihkan indikator ID #{$id} dari tempat sampah", $existing);
+        }
         if ($existing && $existing['status_validasi'] === 'Tervalidasi') {
             $this->sync_to_catalog($existing['kode_indikator'], $existing['kode_wilayah']);
         }
@@ -1267,6 +1325,9 @@ class M_economy extends CI_Model {
         $existing = $this->db->where('id', (int)$id)->get('database_ekonomi')->row_array();
         $this->db->where('id', (int)$id);
         $res = $this->db->delete('database_ekonomi');
+        if ($res) {
+            $this->log_activity('Database', 'Hard Delete', "Menghapus permanen indikator ID #{$id}", $existing);
+        }
         if ($existing && !empty($existing['kode_indikator'])) {
             $hasValid = $this->db
                 ->where('kode_indikator', $existing['kode_indikator'])
@@ -1621,6 +1682,10 @@ class M_economy extends CI_Model {
         }
         $updated = $this->db->update('database_ekonomi', $data);
 
+        if ($updated) {
+            $this->log_activity('Validasi', 'Validasi Status', "Mengubah status indikator {$code} tahun {$year} menjadi '{$status}' oleh " . ($verifier ?: 'Admin'));
+        }
+
         // Jika status menjadi Tervalidasi, otomatis masukkan / sinkronkan indikator ke katalog & EWS
         if ($status === 'Tervalidasi' && $updated) {
             $this->sync_to_catalog($code, $kode);
@@ -1657,6 +1722,10 @@ class M_economy extends CI_Model {
             $data['diverifikasi_oleh'] = $verifier;
         }
         $updated = $this->db->update('database_ekonomi', $data);
+
+        if ($updated) {
+            $this->log_activity('Validasi', 'Validasi Massal', "Mengubah status seluruh tahun indikator {$code} menjadi '{$status}' oleh " . ($verifier ?: 'Admin'));
+        }
 
         if ($status === 'Tervalidasi' && $updated) {
             $this->sync_to_catalog($code, $kode);
@@ -3965,96 +4034,20 @@ class M_economy extends CI_Model {
         return $res;
     }
 
-    // Mathematical Economic Analysis Functions
+    // Mathematical Economic Analysis Functions (Delegated to M_analysis via Facade Pattern)
 
     public function calculate_lq($sectors = null) {
         if ($sectors === null) {
             $sectors = $this->get_sectors();
         }
-
-        $localTotal = 0;
-        $referenceTotal = 0;
-        foreach ($sectors as $s) {
-            $localTotal += $s['employmentCurrent'];
-            $referenceTotal += $s['provinceEmploymentCurrent'];
-        }
-
-        $rows = array();
-        foreach ($sectors as $s) {
-            $localShare = ($localTotal > 0) ? ($s['employmentCurrent'] / $localTotal) : 0;
-            $referenceShare = ($referenceTotal > 0) ? ($s['provinceEmploymentCurrent'] / $referenceTotal) : 0;
-            $lq = ($referenceShare > 0) ? ($localShare / $referenceShare) : 0;
-
-            $s['localShare'] = round($localShare * 100, 2);
-            $s['referenceShare'] = round($referenceShare * 100, 2);
-            $s['lq'] = round($lq, 3);
-            $s['classification'] = ($lq > 1) ? 'Basis' : 'Nonbasis';
-            $s['interpretation'] = ($lq > 1) ? 'Konsentrasi relatif lebih tinggi daripada provinsi' : 'Konsentrasi relatif lebih rendah daripada provinsi';
-            $rows[] = $s;
-        }
-        return $rows;
+        return $this->M_analysis->calculate_lq($sectors);
     }
 
     public function calculate_shift_share($sectors = null) {
         if ($sectors === null) {
             $sectors = $this->get_sectors();
         }
-
-        $localTotalBase = 0;
-        $localTotalCurrent = 0;
-        $referenceTotalBase = 0;
-        $referenceTotalCurrent = 0;
-
-        foreach ($sectors as $s) {
-            $localTotalBase += $s['employmentBase'];
-            $localTotalCurrent += $s['employmentCurrent'];
-            $referenceTotalBase += $s['provinceEmploymentBase'];
-            $referenceTotalCurrent += $s['provinceEmploymentCurrent'];
-        }
-
-        $provincialGrowth = ($referenceTotalBase > 0) ? ($referenceTotalCurrent / $referenceTotalBase - 1) : 0;
-
-        $rows = array();
-        $sumProvEffect = 0;
-        $sumIndustryMix = 0;
-        $sumRegionalShift = 0;
-
-        foreach ($sectors as $s) {
-            $localGrowth = ($s['employmentBase'] > 0) ? ($s['employmentCurrent'] / $s['employmentBase'] - 1) : 0;
-            $sectorRefGrowth = ($s['provinceEmploymentBase'] > 0) ? ($s['provinceEmploymentCurrent'] / $s['provinceEmploymentBase'] - 1) : 0;
-
-            $provGrowthEffect = $s['employmentBase'] * $provincialGrowth;
-            $industryMix = $s['employmentBase'] * ($sectorRefGrowth - $provincialGrowth);
-            $regShift = $s['employmentBase'] * ($localGrowth - $sectorRefGrowth);
-            $actualChange = $s['employmentCurrent'] - $s['employmentBase'];
-
-            $sumProvEffect += $provGrowthEffect;
-            $sumIndustryMix += $industryMix;
-            $sumRegionalShift += $regShift;
-
-            $s['localGrowth'] = round($localGrowth * 100, 2);
-            $s['sectorReferenceGrowth'] = round($sectorRefGrowth * 100, 2);
-            $s['provincialGrowthEffect'] = round($provGrowthEffect, 0);
-            $s['industryMix'] = round($industryMix, 0);
-            $s['regionalShift'] = round($regShift, 0);
-            $s['actualChange'] = round($actualChange, 0);
-            $s['totalEffect'] = round($provGrowthEffect + $industryMix + $regShift, 0);
-            $rows[] = $s;
-        }
-
-        return array(
-            'rows' => $rows,
-            'provincialGrowth' => round($provincialGrowth * 100, 2),
-            'localGrowth' => round((($localTotalCurrent / ($localTotalBase ?: 1)) - 1) * 100, 2),
-            'localTotalBase' => $localTotalBase,
-            'localTotalCurrent' => $localTotalCurrent,
-            'components' => array(
-                'provincialGrowthEffect' => round($sumProvEffect, 0),
-                'industryMix' => round($sumIndustryMix, 0),
-                'regionalShift' => round($sumRegionalShift, 0),
-                'actualChange' => round($localTotalCurrent - $localTotalBase, 0)
-            )
-        );
+        return $this->M_analysis->calculate_shift_share($sectors);
     }
 
     public function calculate_klassen($sectors = null, $regionalGrowth = null) {
@@ -4065,76 +4058,15 @@ class M_economy extends CI_Model {
             $series = $this->get_economic_series();
             $regionalGrowth = end($series['growth']);
         }
-
-        $sumShare = 0;
-        foreach ($sectors as $s) {
-            $sumShare += $s['shareLocal'];
-        }
-        $avgShare = count($sectors) ? ($sumShare / count($sectors)) : 0;
-
-        $rows = array();
-        foreach ($sectors as $s) {
-            $shareAbove = $s['shareLocal'] >= $avgShare;
-            $growthAbove = $s['growthLocal'] >= $regionalGrowth;
-
-            if ($shareAbove && $growthAbove) {
-                $quadrant = 'I';
-                $classification = 'Sektor maju dan tumbuh cepat';
-            } elseif ($shareAbove && !$growthAbove) {
-                $quadrant = 'II';
-                $classification = 'Sektor maju tetapi tertekan';
-            } elseif (!$shareAbove && $growthAbove) {
-                $quadrant = 'III';
-                $classification = 'Sektor potensial berkembang';
-            } else {
-                $quadrant = 'IV';
-                $classification = 'Sektor relatif tertinggal';
-            }
-
-            $s['averageSectorShare'] = round($avgShare, 2);
-            $s['regionalGrowth'] = round($regionalGrowth, 2);
-            $s['quadrant'] = $quadrant;
-            $s['classification'] = $classification;
-            $s['shareAbove'] = $shareAbove;
-            $s['growthAbove'] = $growthAbove;
-            $s['shareGap'] = round($s['shareLocal'] - $avgShare, 2);
-            $s['growthGap'] = round($s['growthLocal'] - $regionalGrowth, 2);
-            $rows[] = $s;
-        }
-
-        return $rows;
+        return $this->M_analysis->calculate_klassen($sectors, $regionalGrowth);
     }
 
     public function pearson_correlation($x, $y) {
-        $n = min(count($x), count($y));
-        if ($n < 2) return 0;
-
-        $xMean = array_sum(array_slice($x, 0, $n)) / $n;
-        $yMean = array_sum(array_slice($y, 0, $n)) / $n;
-
-        $num = 0;
-        $denX = 0;
-        $denY = 0;
-
-        for ($i = 0; $i < $n; $i++) {
-            $xd = $x[$i] - $xMean;
-            $yd = $y[$i] - $yMean;
-            $num += ($xd * $yd);
-            $denX += ($xd * $xd);
-            $denY += ($yd * $yd);
-        }
-
-        $den = sqrt($denX) * sqrt($denY);
-        return ($den == 0) ? 0 : round($num / $den, 4);
+        return $this->M_analysis->pearson_correlation($x, $y);
     }
 
     public function correlation_strength($r) {
-        $abs = abs($r);
-        if ($abs >= 0.8) return 'Sangat kuat';
-        if ($abs >= 0.6) return 'Kuat';
-        if ($abs >= 0.4) return 'Sedang';
-        if ($abs >= 0.2) return 'Lemah';
-        return 'Sangat lemah';
+        return $this->M_analysis->correlation_strength($r);
     }
 
     public function get_beranda_kpis_8($year = null, $kode_wilayah = null) {

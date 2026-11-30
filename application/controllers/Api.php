@@ -444,5 +444,14 @@ class Api extends CI_Controller {
         }
         $this->json_response(array('status' => 'error', 'message' => 'Kode wilayah tidak valid.'), 400);
     }
+
+    public function get_activity_logs() {
+        $user = $this->require_auth(array(1, 2, 4)); // Level 1, 2, 4
+        if (!$user) return;
+        $limit = (int)($this->input->get('limit') ?: 20);
+        $kw = $this->input->get('kode_wilayah') ?: null;
+        $logs = $this->M_economy->get_recent_activities($limit, $kw);
+        $this->json_response(array('status' => 'success', 'data' => $logs));
+    }
 }
 
