@@ -336,11 +336,11 @@
                             <?php if (!empty($kab_kota)): ?>
                                 <?php foreach ($kab_kota as $item): ?>
                                     <option value="<?= htmlspecialchars($item['kode']) ?>" <?= ($item['kode'] === ($active_kode_wilayah ?? '35.10')) ? 'selected' : '' ?>>
-                                        <?= htmlspecialchars($item['kode']) ?> — <?= htmlspecialchars($item['nama']) ?>
+                                        <?= htmlspecialchars($item['nama']) ?>
                                     </option>
                                 <?php endforeach; ?>
                             <?php else: ?>
-                                <option value="35.10" selected>35.10 — KAB. BANYUWANGI</option>
+                                <option value="35.10" selected>Kabupaten Banyuwangi</option>
                             <?php endif; ?>
                         </select>
                     </label>
@@ -407,11 +407,11 @@
                             <?php if (!empty($kab_kota)): ?>
                                 <?php foreach ($kab_kota as $item): ?>
                                     <option value="<?= htmlspecialchars($item['kode']) ?>">
-                                        <?= htmlspecialchars($item['kode']) ?> — <?= htmlspecialchars($item['nama']) ?>
+                                        <?= htmlspecialchars($item['nama']) ?>
                                     </option>
                                 <?php endforeach; ?>
                             <?php else: ?>
-                                <option value="35.10">35.10 — KAB. BANYUWANGI</option>
+                                <option value="35.10">Kabupaten Banyuwangi</option>
                             <?php endif; ?>
                         </select>
                     </label>
