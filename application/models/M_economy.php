@@ -1346,6 +1346,15 @@ class M_economy extends CI_Model {
                 ));
             }
             return $totalVal;
+        } else {
+            $this->db->where('kode_wilayah', $kodeWil)
+                ->where('kode_indikator', $parentCode)
+                ->where('tahun', $year)
+                ->where('is_deleted', 0)
+                ->update('database_ekonomi', array(
+                    'is_deleted' => 1,
+                    'deleted_at' => date('Y-m-d H:i:s')
+                ));
         }
         return false;
     }
@@ -1530,13 +1539,31 @@ class M_economy extends CI_Model {
             ));
         }
 
+        $keptYears = array();
+        $touchedYears = array();
+        $nowDeletedAt = date('Y-m-d H:i:s');
+
         foreach ($years as $idx => $yr) {
             $yr = (int)$yr;
             if ($yr < 1900 || $yr > 2100) continue;
 
             $rawVal = isset($values[$idx]) ? $values[$idx] : null;
-            if ($rawVal === null || $rawVal === '') continue;
+            if ($rawVal === null || trim((string)$rawVal) === '') {
+                // Nilai tahun dikosongkan -> soft delete rekaman aktif pada tahun tersebut
+                $this->db->where('kode_wilayah', $kodeWil)
+                    ->where('kode_indikator', $code)
+                    ->where('tahun', $yr)
+                    ->where('is_deleted', 0)
+                    ->update('database_ekonomi', array(
+                        'is_deleted' => 1,
+                        'deleted_at' => $nowDeletedAt
+                    ));
+                $touchedYears[$yr] = true;
+                continue;
+            }
             $val = $this->clean_numeric_value($rawVal);
+            $keptYears[$yr] = true;
+            $touchedYears[$yr] = true;
 
             // Prioritaskan rekaman Tahunan / Semesteran agar tidak menimpa baris bulanan pertama secara acak
             $existing = $this->db->where('kode_wilayah', $kodeWil)
@@ -1586,10 +1613,34 @@ class M_economy extends CI_Model {
                 ));
             }
             $savedCount++;
+        }
 
-            if (strpos($code, '.') !== false) {
-                $parentCode = explode('.', $code)[0];
-                $this->recalculate_parent_total($parentCode, $yr, $kodeWil);
+        // Hapus (soft delete) tahun yang sebelumnya ada di DB namun barisnya dihapus lewat tombol hapus di modal edit
+        $activeYearRows = $this->db->select('DISTINCT(tahun) as tahun', false)
+            ->where('kode_wilayah', $kodeWil)
+            ->where('kode_indikator', $code)
+            ->where('is_deleted', 0)
+            ->get('database_ekonomi')
+            ->result_array();
+        foreach ($activeYearRows as $ayRow) {
+            $existingYr = (int)$ayRow['tahun'];
+            if (!isset($keptYears[$existingYr])) {
+                $this->db->where('kode_wilayah', $kodeWil)
+                    ->where('kode_indikator', $code)
+                    ->where('tahun', $existingYr)
+                    ->where('is_deleted', 0)
+                    ->update('database_ekonomi', array(
+                        'is_deleted' => 1,
+                        'deleted_at' => $nowDeletedAt
+                    ));
+                $touchedYears[$existingYr] = true;
+            }
+        }
+
+        if (strpos($code, '.') !== false && !empty($touchedYears)) {
+            $parentCode = explode('.', $code)[0];
+            foreach (array_keys($touchedYears) as $tYr) {
+                $this->recalculate_parent_total($parentCode, $tYr, $kodeWil);
             }
         }
 
@@ -2779,13 +2830,26 @@ class M_economy extends CI_Model {
                 ));
             }
 
-            // Simpan setiap tahun
+            // Simpan setiap tahun (atau hapus jika sel dikosongkan)
             foreach ($years as $yr) {
                 $yr = (int)$yr;
                 if ($yr <= 1900 || $yr >= 2100) continue;
 
                 $valRaw = isset($catValues[$yr]) ? $catValues[$yr] : null;
-                if ($valRaw === null || $valRaw === '') continue;
+                if ($valRaw === null || trim((string)$valRaw) === '') {
+                    if ($key !== 'TOTAL' && isset($catValues[$yr])) {
+                        $this->db->where('kode_indikator', $code)
+                            ->where('kode_wilayah', $kodeWil)
+                            ->where('tahun', $yr)
+                            ->where('periode', $curPeriod)
+                            ->where('is_deleted', 0)
+                            ->update('database_ekonomi', array(
+                                'is_deleted' => 1,
+                                'deleted_at' => date('Y-m-d H:i:s')
+                            ));
+                    }
+                    continue;
+                }
                 $val = $this->clean_numeric_value($valRaw);
 
                 $existing = $this->db->where('kode_indikator', $code)
@@ -2868,7 +2932,19 @@ class M_economy extends CI_Model {
                     $yr = (int)$yr;
                     if ($yr <= 1900 || $yr >= 2100) continue;
                     $valRaw = isset($catValues[$yr]) ? $catValues[$yr] : null;
-                    if ($valRaw === null || $valRaw === '') continue;
+                    if ($valRaw === null || trim((string)$valRaw) === '') {
+                        if (isset($catValues[$yr])) {
+                            $this->db->where('kode_indikator', $customCode)
+                                ->where('kode_wilayah', $kodeWil)
+                                ->where('tahun', $yr)
+                                ->where('is_deleted', 0)
+                                ->update('database_ekonomi', array(
+                                    'is_deleted' => 1,
+                                    'deleted_at' => date('Y-m-d H:i:s')
+                                ));
+                        }
+                        continue;
+                    }
                     $val = $this->clean_numeric_value($valRaw);
 
                     $existing = $this->db->where('kode_indikator', $customCode)
@@ -2923,10 +2999,25 @@ class M_economy extends CI_Model {
                     if ($yr <= 1900 || $yr >= 2100 || !is_array($mList)) continue;
 
                     foreach ($mList as $mName => $valRaw) {
-                        if ($valRaw === null || $valRaw === '') continue;
-                        $val = $this->clean_numeric_value($valRaw);
                         $isParCode = (strpos($code, 'PAR-') === 0);
                         $period = ($mName === 'Tahunan') ? 'Tahunan' : ($isParCode ? $mName : "Bulanan ({$mName})");
+                        if ($valRaw === null || trim((string)$valRaw) === '') {
+                            $this->db->where('kode_indikator', $code)
+                                ->where('kode_wilayah', $kodeWil)
+                                ->where('tahun', $yr)
+                                ->group_start()
+                                    ->where('periode', $period)
+                                    ->or_where('periode', $mName)
+                                    ->or_where('periode', "Bulanan ({$mName})")
+                                ->group_end()
+                                ->where('is_deleted', 0)
+                                ->update('database_ekonomi', array(
+                                    'is_deleted' => 1,
+                                    'deleted_at' => date('Y-m-d H:i:s')
+                                ));
+                            continue;
+                        }
+                        $val = $this->clean_numeric_value($valRaw);
 
                         $existing = $this->db->where('kode_indikator', $code)
                             ->where('kode_wilayah', $kodeWil)
@@ -2989,10 +3080,24 @@ class M_economy extends CI_Model {
 
                 foreach ($dateList as $dateStr => $valRaw) {
                     if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateStr)) continue;
-                    if ($valRaw === null || $valRaw === '') continue;
-                    $val = $this->clean_numeric_value($valRaw);
                     $yr = (int)substr($dateStr, 0, 4);
                     $period = "Harian ({$dateStr})";
+                    if ($valRaw === null || trim((string)$valRaw) === '') {
+                        $this->db->where('kode_indikator', $code)
+                            ->where('kode_wilayah', $kodeWil)
+                            ->where('tahun', $yr)
+                            ->group_start()
+                                ->where('periode', $period)
+                                ->or_where('periode', $dateStr)
+                            ->group_end()
+                            ->where('is_deleted', 0)
+                            ->update('database_ekonomi', array(
+                                'is_deleted' => 1,
+                                'deleted_at' => date('Y-m-d H:i:s')
+                            ));
+                        continue;
+                    }
+                    $val = $this->clean_numeric_value($valRaw);
 
                     $existing = $this->db->where('kode_indikator', $code)
                         ->where('kode_wilayah', $kodeWil)

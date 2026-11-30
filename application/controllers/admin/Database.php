@@ -105,10 +105,16 @@ class Database extends MY_Controller {
             return;
         }
 
-        if (!empty($seriesYears) && is_array($seriesYears)) {
+        if (is_array($seriesYears) && is_array($seriesValues)) {
             $seriesData = array(
                 'years' => $seriesYears,
                 'values' => $seriesValues
+            );
+        } elseif (empty($seriesYears) && empty($seriesValues)) {
+            // Seluruh baris tahun dihapus melalui modal edit
+            $seriesData = array(
+                'years' => array(),
+                'values' => array()
             );
         } elseif (is_array($seriesValues)) {
             $seriesData = $seriesValues;

@@ -1690,7 +1690,7 @@
             ];
 
             const curCode = window.__ACTIVE_REGION_CODE__ || '35.10';
-            const optionsHtml = regions.map(r => `<option value="${r.code}" ${r.code === curCode ? 'selected' : ''}>${r.code} — ${r.name}</option>`).join('');
+            const optionsHtml = regions.map(r => `<option value="${r.code}" ${r.code === curCode ? 'selected' : ''}>${r.name}</option>`).join('');
 
             const { value: selectedCode } = await Swal.fire({
                 title: 'Ganti Wilayah Aktif',
@@ -11309,12 +11309,10 @@
                 document.querySelectorAll('.sec-val-input').forEach(inp => {
                     const cat = inp.getAttribute('data-cat');
                     const yr = parseInt(inp.getAttribute('data-year'), 10);
-                    const val = inp.value;
+                    const val = inp.value.trim();
                     if (!cat || isNaN(yr)) return;
                     if (!matrix[cat]) matrix[cat] = {};
-                    if (val !== '' && val !== null) {
-                        matrix[cat][yr] = parseRupiahNumber(val);
-                    }
+                    matrix[cat][yr] = (val !== '') ? parseRupiahNumber(val) : '';
                 });
 
                 if (secMsgBox) { secMsgBox.innerHTML = '<span style="color:#0284c7;">Menyimpan seluruh data matriks ke database...</span>'; }
@@ -11374,7 +11372,7 @@
                             Object.keys(mVals[code]).forEach(yr => {
                                 Object.keys(mVals[code][yr]).forEach(m => {
                                     const v = mVals[code][yr][m];
-                                    if (v !== '' && v !== null && v !== undefined) {
+                                    if (v !== null && v !== undefined) {
                                         if (!monthlyMatrix[code]) monthlyMatrix[code] = {};
                                         if (!monthlyMatrix[code][yr]) monthlyMatrix[code][yr] = {};
                                         monthlyMatrix[code][yr][m] = v;
@@ -11403,7 +11401,7 @@
                             if (code === 'TOTAL') return;
                             Object.keys(dVals[code]).forEach(dStr => {
                                 const v = dVals[code][dStr];
-                                if (v !== '' && v !== null && v !== undefined) {
+                                if (v !== null && v !== undefined) {
                                     if (!dailyMatrix[code]) dailyMatrix[code] = {};
                                     dailyMatrix[code][dStr] = v;
                                 }
